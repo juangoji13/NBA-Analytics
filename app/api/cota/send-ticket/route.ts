@@ -1,0 +1,94 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { buildCotaDraftPayload } from '@/services/cota-bridge/ticket-builder';
+
+const SendTicketSchema = z.object({
+  bookmakerName: z.string().max(40).nullable().default('Betano'),
+  legs: z
+    .array(
+      z.object({
+        gameId: z.string().min(1),
+        matchName: z.string().min(1),
+        playerId: z.string().min(1),
+        playerName: z.string().min(1),
+        teamTricode: z.string().min(2).max(5),
+        marketKey: z.enum(['pts', 'reb', 'ast', 'tpm', 'stl', 'blk', 'pra']),
+        operator: z.enum(['>=', '<=', '=']),
+        line: z.number(),
+        odds: z.number().min(1),
+        oddsSource: z.enum(['manual', 'odds_provider']).default('manual'),
+      })
+    )
+    .min(1)
+    .max(20),
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const parsed = SendTicketSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? 'Payload de ticket inválido' },
+        { status: 400 }
+      );
+    }
+
+    const authHeader = req.headers.get('authorization') || '';
+    const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const isSupabaseReady =
+      Boolean(supabaseUrl && supabaseAnon) &&
+      !String(supabaseUrl).includes('your-project.supabase.co');
+
+    const payload = buildCotaDraftPayload(
+      jwt ? jwt.slice(0, 16) : 'local-preview',
+      parsed.data.legs,
+      parsed.data.bookmakerName
+    );
+
+    if (!isSupabaseReady || !jwt) {
+      return NextResponse.json({
+        sent: false,
+        status: 'pending_connection',
+        message:
+          'Pendiente de conexión con Supabase/Cota. El payload transaccional idempotente fue validado y generado sin modificar producción.',
+        payload,
+      });
+    }
+
+    const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/create_prediction_draft`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabaseAnon!,
+        Authorization: `Bearer ${jwt}`,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!rpcRes.ok) {
+      const errText = await rpcRes.text();
+      return NextResponse.json(
+        { error: `Error RPC Cota (${rpcRes.status}): ${errText}` },
+        { status: rpcRes.status }
+      );
+    }
+
+    const rpcData = await rpcRes.json();
+    return NextResponse.json({
+      sent: true,
+      status: 'sent_to_cota',
+      rpcResult: rpcData,
+      payload,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : 'Error enviando ticket a Cota' },
+      { status: 500 }
+    );
+  }
+}
