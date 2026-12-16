@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { getBogotaDateIso } from '@/lib/nba/date-time';
 import { fetchGamesByDate } from '@/services/nba-data/espn-adapter';
 
 const GamesQuerySchema = z.object({
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const dateParam = parsed.data.date ?? new Date().toISOString().slice(0, 10);
+  const dateParam = parsed.data.date ?? getBogotaDateIso(0);
   const result = await fetchGamesByDate(dateParam);
   return NextResponse.json(result);
 }

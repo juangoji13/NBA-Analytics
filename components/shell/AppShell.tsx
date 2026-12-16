@@ -247,7 +247,7 @@ export function Topbar({
                   {results.map((item) => (
                     <li key={`${item.kind}-${item.id}`}>
                       <Link
-                        href={item.kind === 'player' ? item.href : '/players'}
+                        href={item.href}
                         onClick={() => setOpen(false)}
                         className="transition-functional flex items-center justify-between rounded-[8px] px-3 py-2 text-sm hover:bg-[var(--bg-surface)]"
                       >

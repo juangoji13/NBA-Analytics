@@ -53,14 +53,14 @@ export async function POST(req: NextRequest) {
     const authHeader = req.headers.get('authorization') || '';
     const jwt = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+    const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
     const isSupabaseReady =
       Boolean(supabaseUrl && supabaseAnon) &&
       !String(supabaseUrl).includes('your-project.supabase.co') &&
       !String(supabaseAnon).includes('your-supabase-anon-key');
 
-    if (!isSupabaseReady || !jwt) {
+    if (!isSupabaseReady) {
       const previewPayload = buildCotaDraftPayload(
         'local-preview',
         parsed.data.legs,
@@ -73,6 +73,13 @@ export async function POST(req: NextRequest) {
           'Pendiente de conexión con Supabase/Cota. El payload transaccional idempotente fue validado y generado sin modificar producción.',
         payload: previewPayload,
       });
+    }
+
+    if (!jwt) {
+      return NextResponse.json(
+        { error: 'Se requiere iniciar sesión para enviar pronósticos a Cota.' },
+        { status: 401 }
+      );
     }
 
     // Verify JWT and obtain real user.id from Supabase Auth (never slice raw JWT)

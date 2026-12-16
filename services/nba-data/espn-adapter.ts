@@ -440,9 +440,18 @@ export async function fetchPlayerProfileData(
     const gameLogs: PlayerGameLogEntry[] = [];
     if (gamelogRes.ok) {
       const glJson = await gamelogRes.json();
+      const labels: string[] = glJson.labels ?? [];
       const names: string[] = glJson.names ?? [];
       const eventsMap: Record<string, Record<string, unknown>> = glJson.events ?? {};
-      const col = (key: string) => names.indexOf(key);
+      const col = (...keys: string[]) => {
+        for (const k of keys) {
+          const li = labels.indexOf(k);
+          if (li >= 0) return li;
+          const ni = names.indexOf(k);
+          if (ni >= 0) return ni;
+        }
+        return -1;
+      };
 
       for (const seasonType of glJson.seasonTypes ?? []) {
         const seasonLabel = String(seasonType.displayName ?? getCurrentSeasonLabel()).split(' ')[0];
@@ -452,23 +461,23 @@ export async function fetchPlayerProfileData(
             const meta = eventsMap[eventId] ?? {};
             const s: string[] = evRow.stats ?? [];
 
-            const numAt = (key: string) => {
-              const i = col(key);
+            const numAt = (...keys: string[]) => {
+              const i = col(...keys);
               if (i < 0 || s[i] === undefined) return null;
               const v = Number(s[i]);
               return Number.isFinite(v) ? v : null;
             };
-            const splitPair = (key: string): [number | null, number | null] => {
-              const i = col(key);
+            const splitPair = (...keys: string[]): [number | null, number | null] => {
+              const i = col(...keys);
               if (i < 0 || !s[i]) return [null, null];
               const [a, b] = String(s[i]).split('-').map(Number);
               return [Number.isFinite(a) ? a : null, Number.isFinite(b) ? b : null];
             };
 
-            const [fgm, fga] = splitPair('FG');
-            const [tpm, tpmAtt] = splitPair('3PT');
-            const [ftm, fta] = splitPair('FT');
-            const minVal = numAt('MIN');
+            const [fgm, fga] = splitPair('FG', 'fieldGoalsMade-fieldGoalsAttempted');
+            const [tpm, tpmAtt] = splitPair('3PT', 'threePointFieldGoalsMade-threePointFieldGoalsAttempted');
+            const [ftm, fta] = splitPair('FT', 'freeThrowsMade-freeThrowsAttempted');
+            const minVal = numAt('MIN', 'minutes');
             const oppObj = meta.opponent as { abbreviation?: string; displayName?: string } | undefined;
             const oppTeam = findTeamByTricode(oppObj?.abbreviation);
 
@@ -484,22 +493,22 @@ export async function fetchPlayerProfileData(
               didNotPlay: minVal === null || minVal === 0,
               isStarter: null,
               min: minVal,
-              pts: numAt('PTS'),
-              reb: numAt('REB'),
-              oreb: numAt('OREB'),
-              dreb: numAt('DREB'),
-              ast: numAt('AST'),
+              pts: numAt('PTS', 'points'),
+              reb: numAt('REB', 'totalRebounds'),
+              oreb: numAt('OREB', 'offensiveRebounds'),
+              dreb: numAt('DREB', 'defensiveRebounds'),
+              ast: numAt('AST', 'assists'),
               tpm,
-              stl: numAt('STL'),
-              blk: numAt('BLK'),
-              tov: numAt('TO'),
-              pf: numAt('PF'),
+              stl: numAt('STL', 'steals'),
+              blk: numAt('BLK', 'blocks'),
+              tov: numAt('TO', 'turnovers'),
+              pf: numAt('PF', 'fouls'),
               fgm,
               fga,
               tpmAtt,
               ftm,
               fta,
-              plusMinus: numAt('+/-'),
+              plusMinus: numAt('+/-', 'plusMinus'),
             });
           }
         }
