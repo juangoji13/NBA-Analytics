@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { NBA_NAVIGATION_MAP, type NavItem } from '@/lib/navigation';
-import { createBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { resolveRuntimeSupabaseClient } from '@/lib/supabase/client';
 import type { SearchResultItem } from '@/types/nba';
 import type { DataResult } from '@/types/provenance';
 
@@ -285,20 +285,25 @@ export function Topbar({
 
 function AuthStatusPill() {
   const [email, setEmail] = useState<string | null>(null);
+  const [sbClient, setSbClient] = useState<Awaited<ReturnType<typeof resolveRuntimeSupabaseClient>>['client']>(null);
 
   useEffect(() => {
-    const sb = createBrowserSupabaseClient();
-    if (!sb) return;
-    sb.auth.getUser().then(({ data }) => {
-      setEmail(data.user?.email ?? null);
+    let unsub: (() => void) | undefined;
+    resolveRuntimeSupabaseClient().then(({ client }) => {
+      if (!client) return;
+      setSbClient(client);
+      client.auth.getUser().then(({ data }) => {
+        setEmail(data.user?.email ?? null);
+      });
+      const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
+        setEmail(session?.user?.email ?? null);
+      });
+      unsub = () => sub.subscription.unsubscribe();
     });
-    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
-      setEmail(session?.user?.email ?? null);
-    });
-    return () => sub.subscription.unsubscribe();
+    return () => unsub?.();
   }, []);
 
-  if (!isSupabaseConfigured || !email) {
+  if (!sbClient || !email) {
     return (
       <Link
         href="/login"
@@ -313,8 +318,7 @@ function AuthStatusPill() {
     <button
       type="button"
       onClick={async () => {
-        const sb = createBrowserSupabaseClient();
-        await sb?.auth.signOut();
+        await sbClient.auth.signOut();
       }}
       title={`Conectado como ${email} (clic para salir)`}
       className="transition-functional max-w-[160px] truncate rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-interactive-hover)]"

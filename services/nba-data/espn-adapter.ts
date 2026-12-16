@@ -17,6 +17,7 @@ import type {
   SearchResultItem,
   TeamDetailPayload,
   TeamRosterPlayer,
+  TeamScheduleGame,
 } from '@/types/nba';
 import type { DataProvenance, DataResult } from '@/types/provenance';
 
@@ -412,11 +413,14 @@ export async function fetchPlayerProfileData(
           min: num('avgMinutes') ?? num('MIN'),
           pts: num('avgPoints') ?? num('PTS'),
           reb: num('avgRebounds') ?? num('REB'),
+          oreb: num('avgOffensiveRebounds') ?? num('OREB'),
+          dreb: num('avgDefensiveRebounds') ?? num('DREB'),
           ast: num('avgAssists') ?? num('AST'),
           tpm: parseMade('avgThreePointFieldGoalsMade-avgThreePointFieldGoalsAttempted') ?? num('3PM'),
           stl: num('avgSteals') ?? num('STL'),
           blk: num('avgBlocks') ?? num('BLK'),
           tov: num('avgTurnovers') ?? num('TO'),
+          pf: num('avgFouls') ?? num('PF'),
           fgPct: num('fieldGoalPct') ?? num('FG%'),
           tpPct: num('threePointFieldGoalPct') ?? num('3P%'),
           ftPct: num('freeThrowPct') ?? num('FT%'),
@@ -474,11 +478,14 @@ export async function fetchPlayerProfileData(
               min: minVal,
               pts: numAt('PTS'),
               reb: numAt('REB'),
+              oreb: numAt('OREB'),
+              dreb: numAt('DREB'),
               ast: numAt('AST'),
               tpm,
               stl: numAt('STL'),
               blk: numAt('BLK'),
               tov: numAt('TO'),
+              pf: numAt('PF'),
               fgm,
               fga,
               tpmAtt,
@@ -843,16 +850,23 @@ export async function fetchTeamDetail(
   }
 
   try {
-    const res = await fetch(`${ESPN_BASE}/teams/${team.espnId}?enable=roster,stats`, {
-      next: { revalidate: 300 },
-      signal: AbortSignal.timeout(8000),
-    });
+    const [teamSettled, schedSettled] = await Promise.allSettled([
+      fetch(`${ESPN_BASE}/teams/${team.espnId}?enable=roster,stats`, {
+        next: { revalidate: 300 },
+        signal: AbortSignal.timeout(8000),
+      }),
+      fetch(`${ESPN_BASE}/teams/${team.espnId}/schedule`, {
+        next: { revalidate: 300 },
+        signal: AbortSignal.timeout(8000),
+      }),
+    ]);
 
-    if (!res.ok) {
-      throw new Error(`ESPN team HTTP ${res.status}`);
+    if (teamSettled.status !== 'fulfilled' || !teamSettled.value.ok) {
+      const code = teamSettled.status === 'fulfilled' ? teamSettled.value.status : 'TIMEOUT';
+      throw new Error(`ESPN team HTTP ${code}`);
     }
 
-    const json = await res.json();
+    const json = await teamSettled.value.json();
     const tObj = json.team ?? json;
     const recordSummary = tObj.record?.items?.[0]?.summary
       ? String(tObj.record.items[0].summary)
@@ -882,6 +896,65 @@ export async function fetchTeamDetail(
       });
     }
 
+    const recentGames: TeamScheduleGame[] = [];
+    const upcomingGames: TeamScheduleGame[] = [];
+    let totalScored = 0;
+    let totalAllowed = 0;
+    let completedCount = 0;
+
+    if (schedSettled.status === 'fulfilled' && schedSettled.value.ok) {
+      const schedJson = await schedSettled.value.json();
+      for (const ev of schedJson.events ?? []) {
+        const comp = ev?.competitions?.[0];
+        if (!comp) continue;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const selfComp = comp.competitors?.find((c: any) => String(c.id) === team.espnId);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const oppComp = comp.competitors?.find((c: any) => String(c.id) !== team.espnId);
+        if (!selfComp || !oppComp) continue;
+
+        const state = comp.status?.type?.state;
+        const st: TeamScheduleGame['status'] =
+          state === 'in' ? 'live' : state === 'post' ? 'final' : 'scheduled';
+        const oppOff = findTeamByTricode(oppComp.team?.abbreviation);
+
+        const teamScore = Number.isFinite(Number(selfComp.score?.value ?? selfComp.score))
+          ? Number(selfComp.score?.value ?? selfComp.score)
+          : null;
+        const oppScore = Number.isFinite(Number(oppComp.score?.value ?? oppComp.score))
+          ? Number(oppComp.score?.value ?? oppComp.score)
+          : null;
+
+        const item: TeamScheduleGame = {
+          gameId: String(ev.id),
+          dateIso: String(ev.date ?? '').slice(0, 10),
+          opponentTricode: oppOff?.tricode ?? String(oppComp.team?.abbreviation ?? 'NBA'),
+          opponentName: oppOff?.fullName ?? String(oppComp.team?.displayName ?? 'Rival'),
+          isHome: selfComp.homeAway === 'home',
+          status: st,
+          teamScore: st === 'scheduled' ? null : teamScore,
+          oppScore: st === 'scheduled' ? null : oppScore,
+          result:
+            st === 'final' && teamScore !== null && oppScore !== null
+              ? teamScore > oppScore
+                ? 'W'
+                : 'L'
+              : null,
+        };
+
+        if (st === 'final') {
+          recentGames.push(item);
+          if (teamScore !== null && oppScore !== null) {
+            totalScored += teamScore;
+            totalAllowed += oppScore;
+            completedCount += 1;
+          }
+        } else {
+          upcomingGames.push(item);
+        }
+      }
+    }
+
     return {
       status: 'available',
       data: {
@@ -894,7 +967,12 @@ export async function fetchTeamDetail(
         logoUrl: getOfficialTeamLogoUrl(team.nbaId),
         recordSummary,
         standingSummary,
+        ppg: completedCount > 0 ? Number((totalScored / completedCount).toFixed(1)) : null,
+        oppPpg: completedCount > 0 ? Number((totalAllowed / completedCount).toFixed(1)) : null,
+        sampleSizeGames: completedCount,
         roster,
+        recentGames: recentGames.slice(-8).reverse(),
+        upcomingGames: upcomingGames.slice(0, 6),
       },
       provenance: buildProvenance({
         source: 'espn_nba_api',

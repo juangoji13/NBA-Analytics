@@ -128,9 +128,12 @@ export default function PlayerProfilePage({
               trend={{ delta: delta(currentSeason.ast, prevSeason?.ast), label: 'vs ant' }}
             />
             <StatCard label="Triples (3PM)" value={fmtStat(currentSeason.tpm)} />
+            <StatCard label="Reb. Ofensivos (OREB)" value={fmtStat(currentSeason.oreb)} />
+            <StatCard label="Reb. Defensivos (DREB)" value={fmtStat(currentSeason.dreb)} />
             <StatCard label="Robos (STL)" value={fmtStat(currentSeason.stl)} />
             <StatCard label="Tapones (BLK)" value={fmtStat(currentSeason.blk)} />
             <StatCard label="Pérdidas (TOV)" value={fmtStat(currentSeason.tov)} />
+            <StatCard label="Faltas (PF)" value={fmtStat(currentSeason.pf)} />
             <StatCard label="Minutos (MIN)" value={fmtStat(currentSeason.min)} />
             <StatCard label="Tiros Campo (FG%)" value={fmtStat(currentSeason.fgPct, '%')} />
             <StatCard label="Triples (3P%)" value={fmtStat(currentSeason.tpPct, '%')} />
@@ -171,11 +174,14 @@ export default function PlayerProfilePage({
             { key: 'min', header: 'MIN', isNumeric: true, render: (r) => fmtStat(r.min) },
             { key: 'pts', header: 'PTS', isNumeric: true, render: (r) => fmtStat(r.pts) },
             { key: 'reb', header: 'REB', isNumeric: true, render: (r) => fmtStat(r.reb) },
+            { key: 'oreb', header: 'OREB', isNumeric: true, render: (r) => fmtStat(r.oreb) },
+            { key: 'dreb', header: 'DREB', isNumeric: true, render: (r) => fmtStat(r.dreb) },
             { key: 'ast', header: 'AST', isNumeric: true, render: (r) => fmtStat(r.ast) },
             { key: 'tpm', header: '3PM', isNumeric: true, render: (r) => fmtStat(r.tpm) },
             { key: 'stl', header: 'STL', isNumeric: true, render: (r) => fmtStat(r.stl) },
             { key: 'blk', header: 'BLK', isNumeric: true, render: (r) => fmtStat(r.blk) },
             { key: 'tov', header: 'TOV', isNumeric: true, render: (r) => fmtStat(r.tov) },
+            { key: 'pf', header: 'PF', isNumeric: true, render: (r) => fmtStat(r.pf) },
             { key: 'fgPct', header: 'FG%', isNumeric: true, render: (r) => fmtStat(r.fgPct, '%') },
             { key: 'tpPct', header: '3P%', isNumeric: true, render: (r) => fmtStat(r.tpPct, '%') },
             { key: 'ftPct', header: 'FT%', isNumeric: true, render: (r) => fmtStat(r.ftPct, '%') },
@@ -209,11 +215,14 @@ export default function PlayerProfilePage({
             { key: 'min', header: 'MIN', isNumeric: true, render: (r) => fmtStat(r.min) },
             { key: 'pts', header: 'PTS', isNumeric: true, render: (r) => fmtStat(r.pts) },
             { key: 'reb', header: 'REB', isNumeric: true, render: (r) => fmtStat(r.reb) },
+            { key: 'oreb', header: 'OREB', isNumeric: true, render: (r) => fmtStat(r.oreb) },
+            { key: 'dreb', header: 'DREB', isNumeric: true, render: (r) => fmtStat(r.dreb) },
             { key: 'ast', header: 'AST', isNumeric: true, render: (r) => fmtStat(r.ast) },
             { key: 'tpm', header: '3PM', isNumeric: true, render: (r) => fmtStat(r.tpm) },
             { key: 'stl', header: 'STL', isNumeric: true, render: (r) => fmtStat(r.stl) },
             { key: 'blk', header: 'BLK', isNumeric: true, render: (r) => fmtStat(r.blk) },
             { key: 'tov', header: 'TOV', isNumeric: true, render: (r) => fmtStat(r.tov) },
+            { key: 'pf', header: 'PF', isNumeric: true, render: (r) => fmtStat(r.pf) },
             { key: 'pm', header: '+/-', isNumeric: true, render: (r) => fmtStat(r.plusMinus) },
           ]}
         />

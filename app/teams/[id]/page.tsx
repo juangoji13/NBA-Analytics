@@ -9,10 +9,11 @@ import {
   ErrorState,
   InjuryBadge,
   LoadingState,
+  StatCard,
   StatTable,
 } from '@/components';
 import type { DepthPlayerSlot } from '@/components/domain/UpcomingModules';
-import type { TeamDetailPayload, TeamRosterPlayer } from '@/types/nba';
+import type { TeamDetailPayload, TeamRosterPlayer, TeamScheduleGame } from '@/types/nba';
 import type { DataResult } from '@/types/provenance';
 
 function mapOfficialPos(pos: string | null): 'PG' | 'SG' | 'SF' | 'PF' | 'C' {
@@ -179,15 +180,98 @@ export default function TeamDetailPage({
       </section>
 
       {viewMode === 'roster' ? (
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-              Plantilla oficial ({team.roster.length} jugadores)
-            </h2>
-            <span className="text-xs text-[var(--text-muted)]">
-              La posición oficial se mantiene separada del rol táctico observado.
-            </span>
+        <div className="space-y-8">
+          {/* Estadísticas ofensivas y defensivas */}
+          <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatCard
+              label="Puntos anotados (PPG)"
+              value={team.ppg ?? '—'}
+              sublabel={`Muestra: ${team.sampleSizeGames} partidos`}
+            />
+            <StatCard
+              label="Puntos recibidos (OPP PPG)"
+              value={team.oppPpg ?? '—'}
+              sublabel={`Muestra: ${team.sampleSizeGames} partidos`}
+            />
+            <StatCard
+              label="Diferencial neto"
+              value={
+                team.ppg !== null && team.oppPpg !== null
+                  ? Number((team.ppg - team.oppPpg).toFixed(1))
+                  : '—'
+              }
+              sublabel="Por partido en temporada actual"
+            />
+          </section>
+
+          {/* Últimos y Próximos partidos */}
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            <section className="space-y-3">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                Últimos partidos
+              </h2>
+              <StatTable<TeamScheduleGame>
+                rows={team.recentGames}
+                rowKey={(r) => r.gameId}
+                emptyTitle="Datos no disponibles"
+                columns={[
+                  { key: 'date', header: 'Fecha', render: (r) => r.dateIso },
+                  {
+                    key: 'opp',
+                    header: 'Rival',
+                    render: (r) => (
+                      <Link href={`/games/${r.gameId}`} className="text-[var(--accent-primary-text)] hover:underline">
+                        {r.isHome ? 'vs' : '@'} {r.opponentTricode}
+                      </Link>
+                    ),
+                  },
+                  { key: 'res', header: 'Res', render: (r) => r.result ?? '—' },
+                  {
+                    key: 'score',
+                    header: 'Marcador',
+                    isNumeric: true,
+                    render: (r) =>
+                      r.teamScore !== null && r.oppScore !== null
+                        ? `${r.teamScore}-${r.oppScore}`
+                        : '—',
+                  },
+                ]}
+              />
+            </section>
+
+            <section className="space-y-3">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                Próximos partidos
+              </h2>
+              <StatTable<TeamScheduleGame>
+                rows={team.upcomingGames}
+                rowKey={(r) => r.gameId}
+                emptyTitle="Datos no disponibles"
+                columns={[
+                  { key: 'date', header: 'Fecha', render: (r) => r.dateIso },
+                  {
+                    key: 'opp',
+                    header: 'Rival',
+                    render: (r) => (
+                      <Link href={`/games/${r.gameId}`} className="text-[var(--accent-primary-text)] hover:underline">
+                        {r.isHome ? 'vs' : '@'} {r.opponentTricode} · {r.opponentName}
+                      </Link>
+                    ),
+                  },
+                ]}
+              />
+            </section>
           </div>
+
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+                Plantilla oficial ({team.roster.length} jugadores)
+              </h2>
+              <span className="text-xs text-[var(--text-muted)]">
+                La posición oficial se mantiene separada del rol táctico observado.
+              </span>
+            </div>
 
           <StatTable<TeamRosterPlayer>
             rows={team.roster}
@@ -249,7 +333,8 @@ export default function TeamDetailPage({
               },
             ]}
           />
-        </section>
+          </section>
+        </div>
       ) : (
         <section className="space-y-6">
           <div>

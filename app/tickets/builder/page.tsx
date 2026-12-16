@@ -3,10 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { Send, Trash2 } from 'lucide-react';
 import { EmptyState, PageHeader } from '@/components';
-import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { resolveRuntimeSupabaseClient } from '@/lib/supabase/client';
 import type { ForecastHistoryRecord } from '@/lib/nba/performance-metrics';
 import {
   mapNbaMarketToCota,
+  TICKET_MARKET_LABELS,
   type TicketMarketKey,
   type TicketSelectionInput,
 } from '@/services/cota-bridge/ticket-builder';
@@ -117,7 +118,7 @@ export default function TicketBuilderPage() {
     setSending(true);
     setFeedback(null);
     try {
-      const sb = createBrowserSupabaseClient();
+      const { client: sb } = await resolveRuntimeSupabaseClient();
       const sessionData = sb ? await sb.auth.getSession() : null;
       const accessToken = sessionData?.data.session?.access_token;
 
@@ -202,13 +203,11 @@ export default function TicketBuilderPage() {
                   onChange={(e) => setMarketKey(e.target.value as TicketMarketKey)}
                   className="mt-1.5 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm"
                 >
-                  <option value="pts">Puntos (PTS)</option>
-                  <option value="reb">Rebotes (REB)</option>
-                  <option value="ast">Asistencias (AST)</option>
-                  <option value="tpm">Triples (3PM)</option>
-                  <option value="stl">Robos (STL)</option>
-                  <option value="blk">Tapones (BLK)</option>
-                  <option value="pra">P+R+A</option>
+                  {Object.entries(TICKET_MARKET_LABELS).map(([k, label]) => (
+                    <option key={k} value={k}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </div>
 

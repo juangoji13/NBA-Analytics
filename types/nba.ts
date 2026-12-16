@@ -77,11 +77,14 @@ export interface PlayerStatLine {
   min: number | null;
   pts: number | null;
   reb: number | null;
+  oreb: number | null;
+  dreb: number | null;
   ast: number | null;
   tpm: number | null;
   stl: number | null;
   blk: number | null;
   tov: number | null;
+  pf: number | null;
   fgPct: number | null;
   tpPct: number | null;
   ftPct: number | null;
@@ -113,11 +116,14 @@ export interface PlayerGameLogEntry {
   min: number | null;
   pts: number | null;
   reb: number | null;
+  oreb?: number | null;
+  dreb?: number | null;
   ast: number | null;
   tpm: number | null;
   stl: number | null;
   blk: number | null;
   tov: number | null;
+  pf?: number | null;
   fgm: number | null;
   fga: number | null;
   tpmAtt: number | null;
@@ -215,6 +221,18 @@ export interface TeamRosterPlayer {
   injuryReason: string | null;
 }
 
+export interface TeamScheduleGame {
+  gameId: string;
+  dateIso: string;
+  opponentTricode: string;
+  opponentName: string;
+  isHome: boolean;
+  status: 'scheduled' | 'live' | 'final';
+  teamScore: number | null;
+  oppScore: number | null;
+  result: 'W' | 'L' | null;
+}
+
 export interface TeamDetailPayload {
   nbaId: string;
   espnId: string;
@@ -225,5 +243,10 @@ export interface TeamDetailPayload {
   logoUrl: string | null;
   recordSummary: string | null;
   standingSummary: string | null;
+  ppg: number | null;
+  oppPpg: number | null;
+  sampleSizeGames: number;
   roster: TeamRosterPlayer[];
+  recentGames: TeamScheduleGame[];
+  upcomingGames: TeamScheduleGame[];
 }

@@ -1,26 +1,34 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { EmptyState, PageHeader } from '@/components';
-import { createBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase/client';
+import { EmptyState, LoadingState, PageHeader } from '@/components';
+import { resolveRuntimeSupabaseClient } from '@/lib/supabase/client';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 export default function LoginPage() {
   const router = useRouter();
+  const [client, setClient] = useState<SupabaseClient | null>(null);
+  const [checking, setChecking] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    resolveRuntimeSupabaseClient()
+      .then(({ client: sb }) => setClient(sb))
+      .finally(() => setChecking(false));
+  }, []);
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    const supabase = createBrowserSupabaseClient();
-    if (!supabase) return;
+    if (!client) return;
     setLoading(true);
     setErrorMsg(null);
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await client.auth.signInWithPassword({ email, password });
       if (error) throw error;
       router.push('/');
       router.refresh();
@@ -38,7 +46,9 @@ export default function LoginPage() {
         subtitle="Accede con tu cuenta para sincronizar pronósticos con Cota."
       />
 
-      {!isSupabaseConfigured ? (
+      {checking ? (
+        <LoadingState />
+      ) : !client ? (
         <EmptyState
           title="Acceso pendiente de conexión"
           description="El servicio de autenticación aún no está activo en este despliegue."

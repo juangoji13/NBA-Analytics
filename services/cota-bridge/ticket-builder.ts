@@ -1,9 +1,32 @@
 import type { AnalysisStatKey } from '@/lib/nba/stats-engine';
 
-export type TicketMarketKey = Extract<
-  AnalysisStatKey,
-  'pts' | 'reb' | 'ast' | 'tpm' | 'stl' | 'blk' | 'pra'
->;
+export type TicketMarketKey =
+  | Extract<AnalysisStatKey, 'pts' | 'reb' | 'ast' | 'tpm' | 'stl' | 'blk' | 'tov' | 'pra'>
+  | 'pr'
+  | 'pa'
+  | 'ra'
+  | 'moneyline'
+  | 'spread'
+  | 'total'
+  | 'team_total';
+
+export const TICKET_MARKET_LABELS: Record<TicketMarketKey, string> = {
+  pts: 'Puntos (PTS)',
+  reb: 'Rebotes (REB)',
+  ast: 'Asistencias (AST)',
+  tpm: 'Triples (3PM)',
+  pra: 'P+R+A',
+  pr: 'Puntos + Rebotes (PR)',
+  pa: 'Puntos + Asistencias (PA)',
+  ra: 'Rebotes + Asistencias (RA)',
+  stl: 'Robos (STL)',
+  blk: 'Tapones (BLK)',
+  tov: 'Pérdidas (TOV)',
+  moneyline: 'Ganador (Moneyline)',
+  spread: 'Hándicap (Spread)',
+  total: 'Total del partido',
+  team_total: 'Total de equipo',
+};
 
 export interface TicketSelectionInput {
   gameId: string;
@@ -55,9 +78,17 @@ const MARKET_TO_COTA_MAP: Record<TicketMarketKey, string> = {
   reb: 'Rebotes',
   ast: 'Asistencias',
   tpm: 'Triples',
+  pra: 'P+R+A',
+  pr: 'Puntos + Rebotes',
+  pa: 'Puntos + Asistencias',
+  ra: 'Rebotes + Asistencias',
   stl: 'Robos',
   blk: 'Tapones',
-  pra: 'P+R+A',
+  tov: 'Pérdidas',
+  moneyline: 'Ganador',
+  spread: 'Hándicap',
+  total: 'Total Puntos',
+  team_total: 'Total Equipo',
 };
 
 export function mapNbaMarketToCota(key: TicketMarketKey): string {
@@ -75,7 +106,6 @@ export function generateDeterministicReference(
     )
     .sort()
     .join('|');
-  // Deterministic FNV-1a 32-bit hash (browser + Node safe, zero crypto dependency)
   let hash = 0x811c9dc5;
   const input = `${userScope}|${canonical}`;
   for (let i = 0; i < input.length; i += 1) {
