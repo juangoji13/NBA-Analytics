@@ -4,7 +4,6 @@ import React, { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MapPin, Tv } from 'lucide-react';
 import {
-  DataSourceIndicator,
   EmptyState,
   ErrorState,
   InjuryBadge,
@@ -123,22 +122,13 @@ export default function GameDetailPage({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
         <Link
           href="/games"
           className="text-xs font-medium text-[var(--accent-primary-text)] hover:underline"
         >
           ← Volver a cartelera
         </Link>
-        <DataSourceIndicator
-          source={{
-            provider: 'Datos NBA',
-            lastUpdatedIso: result.provenance.fetchedAt,
-            connected: true,
-            isLive: summary.status === 'live',
-          }}
-          onRefresh={loadGame}
-        />
       </div>
 
       {/* Matchup Hero Header */}

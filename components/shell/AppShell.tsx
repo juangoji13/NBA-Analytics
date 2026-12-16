@@ -19,6 +19,7 @@ import {
   Swords,
   Ticket,
   TrendingUp,
+  User,
   Users,
   X,
 } from 'lucide-react';
@@ -68,7 +69,7 @@ export function Sidebar({
               NBA Analytics
             </p>
             <p className="text-[11px] font-medium text-[var(--text-muted)]">
-              Sports Intelligence
+              Inteligencia Deportiva
             </p>
           </div>
         </Link>
@@ -284,26 +285,96 @@ export function Topbar({
 }
 
 function AuthStatusPill() {
-  const [email, setEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [sbClient, setSbClient] = useState<Awaited<ReturnType<typeof resolveRuntimeSupabaseClient>>['client']>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let unsub: (() => void) | undefined;
+    const onDoc = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
+
+  useEffect(() => {
+    let unsubAuth: (() => void) | undefined;
+    let unsubProfile: (() => void) | undefined;
+
+    const loadProfile = async (
+      client: NonNullable<typeof sbClient>,
+      uid: string,
+      fallbackEmail?: string | null
+    ) => {
+      const { data } = await client
+        .from('profiles')
+        .select('display_name')
+        .eq('id', uid)
+        .maybeSingle();
+      const name = data?.display_name?.trim();
+      setDisplayName(name || fallbackEmail?.split('@')[0] || 'Usuario');
+    };
+
     resolveRuntimeSupabaseClient().then(({ client }) => {
       if (!client) return;
       setSbClient(client);
       client.auth.getUser().then(({ data }) => {
-        setEmail(data.user?.email ?? null);
+        if (data.user) {
+          setUserId(data.user.id);
+          loadProfile(client, data.user.id, data.user.email);
+          const channel = client
+            .channel(`profile-${data.user.id}`)
+            .on(
+              'postgres_changes',
+              {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'profiles',
+                filter: `id=eq.${data.user.id}`,
+              },
+              (payload) => {
+                const nextName = (payload.new as { display_name?: string })?.display_name?.trim();
+                if (nextName) setDisplayName(nextName);
+              }
+            )
+            .subscribe();
+          unsubProfile = () => {
+            client.removeChannel(channel);
+          };
+        }
       });
       const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
-        setEmail(session?.user?.email ?? null);
+        if (session?.user) {
+          setUserId(session.user.id);
+          loadProfile(client, session.user.id, session.user.email);
+        } else {
+          setUserId(null);
+          setDisplayName(null);
+        }
       });
-      unsub = () => sub.subscription.unsubscribe();
+      unsubAuth = () => sub.subscription.unsubscribe();
     });
-    return () => unsub?.();
+
+    const onLocalProfileUpdate = (e: Event) => {
+      const custom = e as CustomEvent<{ displayName?: string }>;
+      if (custom.detail?.displayName) {
+        setDisplayName(custom.detail.displayName);
+      }
+    };
+    window.addEventListener('nba-analytics:profile-updated', onLocalProfileUpdate);
+
+    return () => {
+      unsubAuth?.();
+      unsubProfile?.();
+      window.removeEventListener('nba-analytics:profile-updated', onLocalProfileUpdate);
+    };
   }, []);
 
-  if (!sbClient || !email) {
+  if (!sbClient || !userId) {
     return (
       <Link
         href="/login"
@@ -315,16 +386,38 @@ function AuthStatusPill() {
   }
 
   return (
-    <button
-      type="button"
-      onClick={async () => {
-        await sbClient.auth.signOut();
-      }}
-      title={`Conectado como ${email} (clic para salir)`}
-      className="transition-functional max-w-[160px] truncate rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-interactive-hover)]"
-    >
-      {email} · Salir
-    </button>
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setMenuOpen((v) => !v)}
+        className="transition-functional inline-flex items-center gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-interactive-hover)]"
+      >
+        <User className="h-3.5 w-3.5 text-[var(--accent-primary-text)]" />
+        <span>{displayName ?? 'Usuario'}</span>
+      </button>
+
+      {menuOpen ? (
+        <div className="absolute right-0 top-full z-40 mt-2 w-48 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1.5 shadow-md">
+          <Link
+            href="/settings"
+            onClick={() => setMenuOpen(false)}
+            className="block rounded-[6px] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]"
+          >
+            Cambiar nombre
+          </Link>
+          <button
+            type="button"
+            onClick={async () => {
+              setMenuOpen(false);
+              await sbClient.auth.signOut();
+            }}
+            className="w-full rounded-[6px] px-3 py-2 text-left text-xs font-medium text-[var(--status-danger)] hover:bg-[var(--bg-surface)]"
+          >
+            Cerrar sesión
+          </button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

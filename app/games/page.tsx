@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  DataSourceIndicator,
   EmptyState,
   ErrorState,
   GameCard,
@@ -23,8 +22,8 @@ export default function GamesPage() {
   const [result, setResult] = useState<DataResult<{ dateIso: string; games: NbaGameSummary[] }> | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadGames = useCallback(async () => {
-    setLoading(true);
+  const loadGames = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch(`/api/nba/games?date=${encodeURIComponent(dateIso)}`);
       setResult((await res.json()) as DataResult<{ dateIso: string; games: NbaGameSummary[] }>);
@@ -37,12 +36,16 @@ export default function GamesPage() {
         checkedAt: new Date().toISOString(),
       });
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [dateIso]);
 
   useEffect(() => {
-    loadGames();
+    loadGames(false);
+    const id = window.setInterval(() => {
+      loadGames(true);
+    }, 60_000);
+    return () => clearInterval(id);
   }, [loadGames]);
 
   const games =
@@ -54,20 +57,7 @@ export default function GamesPage() {
     <div className="space-y-8">
       <PageHeader
         title="Partidos NBA"
-        subtitle="Cartelera oficial por fecha, marcadores en vivo y acceso al box score completo."
-        actions={
-          <DataSourceIndicator
-            source={{
-              provider: 'Datos NBA',
-              lastUpdatedIso:
-                result?.status === 'available'
-                  ? result.provenance.fetchedAt
-                  : result?.checkedAt ?? new Date().toISOString(),
-              connected: result?.status === 'available',
-            }}
-            onRefresh={loadGames}
-          />
-        }
+        subtitle="Cartelera oficial por fecha, marcadores en vivo y acceso al resumen completo."
       />
 
       {/* Controles de fecha y estado */}
@@ -131,7 +121,7 @@ export default function GamesPage() {
           <LoadingState />
         </div>
       ) : result?.status === 'unavailable' ? (
-        <ErrorState title={result.label} message={result.reason} onRetry={loadGames} />
+        <ErrorState title={result.label} message={result.reason} onRetry={() => loadGames(false)} />
       ) : games.length === 0 ? (
         <EmptyState
           title="Sin partidos registrados"

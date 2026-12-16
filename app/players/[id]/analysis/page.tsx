@@ -12,7 +12,6 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  DataSourceIndicator,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -117,16 +116,8 @@ export default function PlayerAnalysisPage({
         <span className="tabular-nums text-xs text-[var(--text-muted)]">
           Muestra filtrada:{' '}
           <strong className="text-[var(--text-primary)]">{analysis.playedGames}</strong> partidos
-          jugados ({analysis.dnpGames} DNP)
+          jugados ({analysis.dnpGames} sin jugar)
         </span>
-        <DataSourceIndicator
-          source={{
-            provider: 'Datos NBA',
-            lastUpdatedIso: result.provenance.fetchedAt,
-            connected: true,
-          }}
-          onRefresh={loadPlayer}
-        />
       </div>
 
       <PlayerHeader bio={result.data.bio} activeTab="analysis" />

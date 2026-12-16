@@ -32,7 +32,7 @@ export const NBA_NAVIGATION_MAP: NavGroup[] = [
     id: 'general',
     label: 'General',
     items: [
-      { id: 'dashboard', label: 'Dashboard', path: '/', matchPrefixes: ['/'], iconName: 'LayoutDashboard' },
+      { id: 'dashboard', label: 'Inicio', path: '/', matchPrefixes: ['/'], iconName: 'LayoutDashboard' },
       { id: 'games', label: 'Partidos', path: '/games', matchPrefixes: ['/games'], iconName: 'CalendarDays' },
       { id: 'players', label: 'Jugadores', path: '/players', matchPrefixes: ['/players'], iconName: 'Users' },
       { id: 'teams', label: 'Equipos', path: '/teams', matchPrefixes: ['/teams'], iconName: 'Shield' },
@@ -43,7 +43,7 @@ export const NBA_NAVIGATION_MAP: NavGroup[] = [
     label: 'Análisis',
     items: [
       { id: 'stats', label: 'Estadísticas', path: '/analytics/stats', matchPrefixes: ['/analytics/stats'], iconName: 'BarChart3' },
-      { id: 'matchups', label: 'Matchups', path: '/analytics/matchups', matchPrefixes: ['/analytics/matchups'], iconName: 'Swords' },
+      { id: 'matchups', label: 'Enfrentamientos', path: '/analytics/matchups', matchPrefixes: ['/analytics/matchups'], iconName: 'Swords' },
       { id: 'predictions', label: 'Predicciones', path: '/analytics/predictions', matchPrefixes: ['/analytics/predictions'], iconName: 'Sparkles' },
       { id: 'center', label: 'Centro de análisis', path: '/analytics/center', matchPrefixes: ['/analytics/center'], iconName: 'Cpu' },
     ],

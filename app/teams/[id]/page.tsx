@@ -3,7 +3,6 @@
 import React, { use, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  DataSourceIndicator,
   DepthChart,
   EmptyState,
   ErrorState,
@@ -106,21 +105,13 @@ export default function TeamDetailPage({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
         <Link
           href="/teams"
           className="text-xs font-medium text-[var(--accent-primary-text)] hover:underline"
         >
           ← Todos los equipos
         </Link>
-        <DataSourceIndicator
-          source={{
-            provider: 'Datos NBA',
-            lastUpdatedIso: result.provenance.fetchedAt,
-            connected: true,
-          }}
-          onRefresh={loadTeam}
-        />
       </div>
 
       {/* Team Hero Header */}

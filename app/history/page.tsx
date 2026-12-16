@@ -124,7 +124,18 @@ export default function HistoryPage() {
             header: 'Estado',
             render: (r) => (r.executionStatus === 'executed' ? 'Ejecutada' : 'Borrador'),
           },
-          { key: 'outcome', header: 'Resultado', render: (r) => r.outcome },
+          {
+            key: 'outcome',
+            header: 'Resultado',
+            render: (r) =>
+              r.outcome === 'won'
+                ? 'Ganada'
+                : r.outcome === 'lost'
+                  ? 'Perdida'
+                  : r.outcome === 'void'
+                    ? 'Anulada'
+                    : 'Pendiente',
+          },
         ]}
       />
     </div>

@@ -2,7 +2,6 @@
 
 import React, { use, useCallback, useEffect, useState } from 'react';
 import {
-  DataSourceIndicator,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -87,14 +86,6 @@ export default function PlayerProfilePage({
         <span className="text-xs text-[var(--text-muted)]">
           Temporada activa: <strong className="text-[var(--text-primary)]">{result.provenance.season}</strong>
         </span>
-        <DataSourceIndicator
-          source={{
-            provider: 'Datos NBA',
-            lastUpdatedIso: result.provenance.fetchedAt,
-            connected: true,
-          }}
-          onRefresh={loadPlayer}
-        />
       </div>
 
       <PlayerHeader bio={bio} activeTab="profile" />

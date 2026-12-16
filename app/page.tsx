@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Star, Users } from 'lucide-react';
 import {
-  DataSourceIndicator,
   DateMetaStrip,
   EmptyState,
   ErrorState,
@@ -36,8 +35,8 @@ export default function DashboardPage() {
     }
   }, []);
 
-  const loadDashboard = useCallback(async () => {
-    setLoading(true);
+  const loadDashboard = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch('/api/nba/dashboard');
       const json = (await res.json()) as DataResult<DashboardPayload>;
@@ -51,12 +50,16 @@ export default function DashboardPage() {
         checkedAt: new Date().toISOString(),
       });
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadDashboard();
+    loadDashboard(false);
+    const id = window.setInterval(() => {
+      loadDashboard(true);
+    }, 60_000);
+    return () => clearInterval(id);
   }, [loadDashboard]);
 
   function toggleFavorite(tricode: string) {
@@ -79,26 +82,10 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Dashboard NBA"
+        title="Inicio"
         subtitle="Panorama de la jornada, resultados verificados y acceso directo al análisis estadístico."
         actions={
-          <div className="flex flex-wrap items-center gap-3">
-            <DateMetaStrip dateIso={result?.status === 'available' ? result.data.dateIso : todayIso} />
-            <DataSourceIndicator
-              source={{
-                provider: 'Datos NBA',
-                lastUpdatedIso:
-                  result?.status === 'available'
-                    ? result.provenance.fetchedAt
-                    : result?.checkedAt ?? new Date().toISOString(),
-                connected: result?.status === 'available',
-                isLive:
-                  result?.status === 'available' &&
-                  result.data.scheduledGames.some((g) => g.status === 'live'),
-              }}
-              onRefresh={loadDashboard}
-            />
-          </div>
+          <DateMetaStrip dateIso={result?.status === 'available' ? result.data.dateIso : todayIso} />
         }
       />
 
@@ -152,7 +139,7 @@ export default function DashboardPage() {
         <ErrorState
           title={result.label}
           message={`No fue posible obtener datos reales de la jornada (${result.reason}). Nunca se muestran partidos ni estadísticas ficticias.`}
-          onRetry={loadDashboard}
+          onRetry={() => loadDashboard(false)}
         />
       ) : result?.status === 'available' ? (
         <>
