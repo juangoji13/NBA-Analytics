@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { PageHeader, StatTable } from '@/components';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ErrorState, LoadingState, PageHeader, StatTable } from '@/components';
 import type { ForecastHistoryRecord } from '@/lib/nba/performance-metrics';
 import { resolveRuntimeSupabaseClient } from '@/lib/supabase/client';
 
@@ -9,12 +9,16 @@ const HISTORY_STORAGE_KEY = 'nba-analytics:ticket-history:v1';
 
 export default function HistoryPage() {
   const [records, setRecords] = useState<ForecastHistoryRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'executed'>('all');
   const [outcomeFilter, setOutcomeFilter] = useState<'all' | 'pending' | 'won' | 'lost' | 'void'>('all');
   const [typeFilter, setTypeFilter] = useState<'all' | 'single' | 'parlay'>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
-  useEffect(() => {
+  const loadHistory = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
     let local: ForecastHistoryRecord[] = [];
     try {
       const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -24,7 +28,8 @@ export default function HistoryPage() {
     }
     setRecords(local);
 
-    resolveRuntimeSupabaseClient().then(async ({ client }) => {
+    try {
+      const { client } = await resolveRuntimeSupabaseClient();
       if (!client) return;
       const { data } = await client.auth.getSession();
       const token = data.session?.access_token;
@@ -32,14 +37,25 @@ export default function HistoryPage() {
       const res = await fetch('/api/cota/history', {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setErrorMsg('No fue posible cargar el historial sincronizado de Cota.');
+        return;
+      }
       const json = (await res.json()) as { records?: ForecastHistoryRecord[] };
       if (json.records && json.records.length > 0) {
         const seen = new Set(json.records.map((r) => r.id));
         setRecords([...json.records, ...local.filter((l) => !seen.has(l.id))]);
       }
-    });
+    } catch {
+      setErrorMsg('No fue posible obtener los datos del historial.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
 
   const filtered = useMemo(() => {
     return records.filter((r) => {
@@ -65,6 +81,9 @@ export default function HistoryPage() {
         title="Historial de Pronósticos"
         subtitle="Diferencia estrictamente entre borradores y apuestas ejecutadas en Cota."
       />
+
+      {errorMsg ? <ErrorState message={errorMsg} onRetry={loadHistory} compact /> : null}
+      {loading && records.length === 0 ? <LoadingState variant="table" rows={4} /> : null}
 
       <section className="grid grid-cols-1 gap-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:grid-cols-4">
         <select

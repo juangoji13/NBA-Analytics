@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PageHeader, TeamCard } from '@/components';
+import { EmptyState, PageHeader, TeamCard } from '@/components';
 import { NBA_TEAMS } from '@/lib/nba/teams';
 
 export default function TeamsDirectoryPage() {
@@ -33,7 +33,7 @@ export default function TeamsDirectoryPage() {
       />
 
       <section className="flex flex-col gap-4 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {(
             [
               { id: 'all', label: 'Todas (30)' },
@@ -64,6 +64,14 @@ export default function TeamsDirectoryPage() {
           className="w-full max-w-xs rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]"
         />
       </section>
+
+      {east.length === 0 && west.length === 0 ? (
+        <EmptyState
+          title="Sin franquicias coincidentes"
+          description="Prueba con otro nombre, sigla o división."
+          compact
+        />
+      ) : null}
 
       {east.length > 0 ? (
         <section className="space-y-4">

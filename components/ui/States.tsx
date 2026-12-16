@@ -334,9 +334,9 @@ export function StatCard({
           : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] shadow-[var(--shadow-sm)]'
       } ${className}`}
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span
-          className={`text-xs font-medium ${
+          className={`min-w-0 text-xs font-medium ${
             darkAnalysis ? 'text-[var(--text-analysis-secondary)]' : 'text-[var(--text-muted)]'
           }`}
         >

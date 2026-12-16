@@ -1,22 +1,33 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { EmptyState, LoadingState, PageHeader, StatTable } from '@/components';
+import { EmptyState, ErrorState, LoadingState, PageHeader, StatTable } from '@/components';
 import type { DashboardPayload, FeaturedPlayerCardData } from '@/types/nba';
 import type { DataResult } from '@/types/provenance';
 
 export default function StatsExplorerPage() {
   const [result, setResult] = useState<DataResult<DashboardPayload> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [category, setCategory] = useState<'ALL' | 'PTS' | 'REB' | 'AST'>('ALL');
 
-  useEffect(() => {
+  const loadStats = useCallback(() => {
+    setLoading(true);
+    setErrorMsg(null);
     fetch('/api/nba/dashboard')
-      .then((r) => r.json())
-      .then((json: DataResult<DashboardPayload>) => setResult(json))
+      .then((r) => {
+        if (!r.ok) throw new Error('HTTP error');
+        return r.json() as Promise<DataResult<DashboardPayload>>;
+      })
+      .then((json) => setResult(json))
+      .catch(() => setErrorMsg('No fue posible obtener los datos estadísticos.'))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadStats();
+  }, [loadStats]);
 
   const rows = useMemo(() => {
     if (result?.status !== 'available') return [];
@@ -58,6 +69,8 @@ export default function StatsExplorerPage() {
 
       {loading ? (
         <LoadingState variant="table" rows={6} />
+      ) : errorMsg ? (
+        <ErrorState message={errorMsg} onRetry={loadStats} />
       ) : result?.status !== 'available' ? (
         <EmptyState title="Datos no disponibles" description="No fue posible obtener los líderes estadísticos en este momento." />
       ) : (

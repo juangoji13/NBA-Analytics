@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { EmptyState, LoadingState, PageHeader, StatCard } from '@/components';
+import React, { useCallback, useEffect, useState } from 'react';
+import { EmptyState, ErrorState, LoadingState, PageHeader, StatCard } from '@/components';
 import { compareTeamsDeterministic } from '@/lib/nba/analysis-center';
 import { NBA_TEAMS } from '@/lib/nba/teams';
 import type { TeamDetailPayload } from '@/types/nba';
@@ -13,19 +13,32 @@ export default function MatchupsPage() {
   const [dataA, setDataA] = useState<TeamDetailPayload | null>(null);
   const [dataB, setDataB] = useState<TeamDetailPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadMatchup = useCallback(() => {
     setLoading(true);
+    setErrorMsg(null);
     Promise.all([
-      fetch(`/api/nba/teams/${teamA}`).then((r) => r.json() as Promise<DataResult<TeamDetailPayload>>),
-      fetch(`/api/nba/teams/${teamB}`).then((r) => r.json() as Promise<DataResult<TeamDetailPayload>>),
+      fetch(`/api/nba/teams/${teamA}`).then((r) => {
+        if (!r.ok) throw new Error('HTTP error');
+        return r.json() as Promise<DataResult<TeamDetailPayload>>;
+      }),
+      fetch(`/api/nba/teams/${teamB}`).then((r) => {
+        if (!r.ok) throw new Error('HTTP error');
+        return r.json() as Promise<DataResult<TeamDetailPayload>>;
+      }),
     ])
       .then(([resA, resB]) => {
         setDataA(resA.status === 'available' ? resA.data : null);
         setDataB(resB.status === 'available' ? resB.data : null);
       })
+      .catch(() => setErrorMsg('No fue posible obtener los datos del enfrentamiento.'))
       .finally(() => setLoading(false));
   }, [teamA, teamB]);
+
+  useEffect(() => {
+    loadMatchup();
+  }, [loadMatchup]);
 
   const comparison =
     dataA?.ppg && dataA?.oppPpg && dataB?.ppg && dataB?.oppPpg
@@ -87,6 +100,8 @@ export default function MatchupsPage() {
 
       {loading ? (
         <LoadingState />
+      ) : errorMsg ? (
+        <ErrorState message={errorMsg} onRetry={loadMatchup} />
       ) : !dataA || !dataB ? (
         <EmptyState title="Datos no disponibles" description="No fue posible cargar la información oficial de ambos equipos." />
       ) : (

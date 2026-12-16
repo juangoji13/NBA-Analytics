@@ -145,7 +145,15 @@ export default function PlayerProfilePage({
             description="Las métricas avanzadas (TS%, USG%, PER, ORtg/DRtg) no están disponibles para este perfil en este momento."
             compact
           />
-        ) : null}
+        ) : (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            <StatCard label="TS%" value={advancedStats.tsPct ?? '—'} unit="%" />
+            <StatCard label="USG%" value={advancedStats.usgPct ?? '—'} unit="%" />
+            <StatCard label="PER" value={advancedStats.per ?? '—'} />
+            <StatCard label="ORtg" value={advancedStats.ortg ?? '—'} />
+            <StatCard label="DRtg" value={advancedStats.drtg ?? '—'} />
+          </div>
+        )}
       </section>
 
       {/* Comparaciones por temporada */}
