@@ -200,3 +200,30 @@ export interface GameDetailPayload {
   awayRecentGames: GameRecentFormItem[];
   homeRecentGames: GameRecentFormItem[];
 }
+
+export interface TeamRosterPlayer {
+  playerId: string;
+  fullName: string;
+  jerseyNumber: string | null;
+  position: string | null;
+  headshotUrl: string | null;
+  age: number | null;
+  height: string | null;
+  weight: string | null;
+  experience: string | null;
+  injuryStatus: InjuryStatusLevel;
+  injuryReason: string | null;
+}
+
+export interface TeamDetailPayload {
+  nbaId: string;
+  espnId: string;
+  tricode: string;
+  fullName: string;
+  conference: 'East' | 'West';
+  division: string;
+  logoUrl: string | null;
+  recordSummary: string | null;
+  standingSummary: string | null;
+  roster: TeamRosterPlayer[];
+}

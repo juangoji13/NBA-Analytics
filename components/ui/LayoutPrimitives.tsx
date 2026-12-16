@@ -158,7 +158,10 @@ export function TeamCard({
     <div
       className={`flex items-center justify-between gap-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-4 ${className}`}
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <Link
+        href={`/teams/${team.tricode.toLowerCase()}`}
+        className="group flex min-w-0 items-center gap-3"
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={`https://cdn.nba.com/logos/nba/${team.nbaId}/primary/L/logo.svg`}
@@ -166,14 +169,14 @@ export function TeamCard({
           className="h-8 w-8 shrink-0 object-contain"
         />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
+          <p className="truncate text-sm font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent-primary-text)]">
             {team.fullName}
           </p>
           <p className="text-xs text-[var(--text-muted)]">
             {team.conference} · {team.division}
           </p>
         </div>
-      </div>
+      </Link>
       {onToggleFavorite ? (
         <button
           type="button"

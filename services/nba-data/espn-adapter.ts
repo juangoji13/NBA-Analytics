@@ -14,6 +14,8 @@ import type {
   PlayerProfilePayload,
   PlayerStatLine,
   SearchResultItem,
+  TeamDetailPayload,
+  TeamRosterPlayer,
 } from '@/types/nba';
 import type { DataProvenance, DataResult } from '@/types/provenance';
 
@@ -810,6 +812,97 @@ export async function fetchGameDetail(
       status: 'unavailable',
       label: 'Pendiente de conexión',
       reason: err instanceof Error ? err.message : 'No fue posible cargar el partido',
+      expectedSource: 'espn_nba_api',
+      checkedAt,
+    };
+  }
+}
+
+export async function fetchTeamDetail(
+  tricodeOrId: string
+): Promise<DataResult<TeamDetailPayload>> {
+  const checkedAt = new Date().toISOString();
+  const team =
+    findTeamByTricode(tricodeOrId) ??
+    NBA_TEAMS.find((t) => t.espnId === tricodeOrId || t.nbaId === tricodeOrId);
+
+  if (!team) {
+    return {
+      status: 'unavailable',
+      label: 'Datos no disponibles',
+      reason: 'Franquicia NBA no reconocida en el catálogo oficial de 30 equipos',
+      expectedSource: 'espn_nba_api',
+      checkedAt,
+    };
+  }
+
+  try {
+    const res = await fetch(`${ESPN_BASE}/teams/${team.espnId}?enable=roster,stats`, {
+      next: { revalidate: 300 },
+      signal: AbortSignal.timeout(8000),
+    });
+
+    if (!res.ok) {
+      throw new Error(`ESPN team HTTP ${res.status}`);
+    }
+
+    const json = await res.json();
+    const tObj = json.team ?? json;
+    const recordSummary = tObj.record?.items?.[0]?.summary
+      ? String(tObj.record.items[0].summary)
+      : null;
+    const standingSummary = tObj.standingSummary ? String(tObj.standingSummary) : null;
+
+    const roster: TeamRosterPlayer[] = [];
+    for (const ath of tObj.athletes ?? []) {
+      if (!ath?.id || !ath?.displayName) continue;
+      const inj = ath.injuries?.[0];
+      roster.push({
+        playerId: String(ath.id),
+        fullName: String(ath.displayName),
+        jerseyNumber: ath.jersey ? String(ath.jersey) : null,
+        position: ath.position?.abbreviation ? String(ath.position.abbreviation) : null,
+        headshotUrl: ath.headshot?.href ? String(ath.headshot.href) : null,
+        age: Number.isFinite(Number(ath.age)) ? Number(ath.age) : null,
+        height: ath.displayHeight ? String(ath.displayHeight) : null,
+        weight: ath.displayWeight ? String(ath.displayWeight) : null,
+        experience:
+          ath.experience?.years !== undefined ? `${ath.experience.years} años` : null,
+        injuryStatus: mapInjuryStatus(inj?.status),
+        injuryReason:
+          inj?.shortComment || inj?.longComment
+            ? String(inj.shortComment ?? inj.longComment)
+            : null,
+      });
+    }
+
+    return {
+      status: 'available',
+      data: {
+        nbaId: team.nbaId,
+        espnId: team.espnId,
+        tricode: team.tricode,
+        fullName: team.fullName,
+        conference: team.conference,
+        division: team.division,
+        logoUrl: getOfficialTeamLogoUrl(team.nbaId),
+        recordSummary,
+        standingSummary,
+        roster,
+      },
+      provenance: buildProvenance({
+        source: 'espn_nba_api',
+        fetchedAt: checkedAt,
+        teamId: team.nbaId,
+        statPeriod: 'season_avg',
+        sampleSize: roster.length,
+      }),
+    };
+  } catch (err) {
+    return {
+      status: 'unavailable',
+      label: 'Pendiente de conexión',
+      reason: err instanceof Error ? err.message : 'Error consultando plantilla del equipo',
       expectedSource: 'espn_nba_api',
       checkedAt,
     };
