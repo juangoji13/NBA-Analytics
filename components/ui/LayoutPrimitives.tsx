@@ -83,8 +83,9 @@ export function GameCard({
         : timeStr;
 
   return (
-    <div
-      className={`rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow-sm)] ${className}`}
+    <Link
+      href={`/games/${game.gameId}`}
+      className={`transition-functional block rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow-sm)] hover:border-[var(--accent-primary)] ${className}`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
         <span className={`tabular-nums rounded-[4px] border px-2 py-0.5 text-xs font-medium ${statusBadge}`}>
@@ -138,7 +139,7 @@ export function GameCard({
           <span className="truncate">{game.venue}</span>
         </div>
       ) : null}
-    </div>
+    </Link>
   );
 }
 

@@ -2,6 +2,11 @@ import { findTeamByTricode, getOfficialTeamLogoUrl, NBA_TEAMS } from '@/lib/nba/
 import type {
   DashboardPayload,
   FeaturedPlayerCardData,
+  GameDetailPayload,
+  GameInjuryEntry,
+  GamePlayerBoxRow,
+  GameRecentFormItem,
+  GameTeamBoxStat,
   InjuryStatusLevel,
   NbaGameSummary,
   PlayerBio,
@@ -514,6 +519,297 @@ export async function fetchPlayerProfileData(
       status: 'unavailable',
       label: 'Pendiente de conexión',
       reason: err instanceof Error ? err.message : 'No fue posible consultar perfil del jugador',
+      expectedSource: 'espn_nba_api',
+      checkedAt,
+    };
+  }
+}
+
+export async function fetchGamesByDate(
+  dateIso: string
+): Promise<DataResult<{ dateIso: string; games: NbaGameSummary[] }>> {
+  const checkedAt = new Date().toISOString();
+  const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(dateIso)
+    ? dateIso
+    : new Date().toISOString().slice(0, 10);
+  const espnDate = cleanDate.replace(/-/g, '');
+
+  try {
+    const res = await fetch(`${ESPN_BASE}/scoreboard?dates=${espnDate}`, {
+      next: { revalidate: 45 },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      throw new Error(`ESPN scoreboard HTTP ${res.status}`);
+    }
+    const json = await res.json();
+    const parsed = parseScoreboardGames(json.events ?? []);
+
+    return {
+      status: 'available',
+      data: { dateIso: cleanDate, games: parsed.games },
+      provenance: buildProvenance({
+        source: 'espn_nba_api',
+        gameDate: cleanDate,
+        fetchedAt: checkedAt,
+        statPeriod: 'single_game',
+        sampleSize: parsed.games.length,
+      }),
+    };
+  } catch (err) {
+    return {
+      status: 'unavailable',
+      label: 'Pendiente de conexión',
+      reason: err instanceof Error ? err.message : 'Error consultando cartelera NBA',
+      expectedSource: 'espn_nba_api',
+      checkedAt,
+    };
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function parsePlayerBoxGroup(teamBox: any): GamePlayerBoxRow[] {
+  const rows: GamePlayerBoxRow[] = [];
+  const statGroup = teamBox?.statistics?.[0];
+  const labels: string[] = statGroup?.names ?? [];
+  const idx = (key: string) => labels.indexOf(key);
+
+  for (const ath of statGroup?.athletes ?? []) {
+    const a = ath?.athlete;
+    if (!a?.id || !a?.displayName) continue;
+    const s: string[] = ath.stats ?? [];
+    const get = (key: string) => {
+      const i = idx(key);
+      return i >= 0 && s[i] !== undefined ? String(s[i]) : null;
+    };
+
+    rows.push({
+      playerId: String(a.id),
+      name: String(a.displayName),
+      position: a.position?.abbreviation ? String(a.position.abbreviation) : null,
+      starter: Boolean(ath.starter),
+      didNotPlay: Boolean(ath.didNotPlay),
+      dnpReason: ath.reason ? String(ath.reason) : null,
+      min: get('MIN'),
+      pts: get('PTS'),
+      reb: get('REB'),
+      ast: get('AST'),
+      fg: get('FG'),
+      tp: get('3PT'),
+      ft: get('FT'),
+      stl: get('STL'),
+      blk: get('BLK'),
+      tov: get('TO'),
+      plusMinus: get('+/-'),
+    });
+  }
+  return rows;
+}
+
+export async function fetchGameDetail(
+  gameId: string
+): Promise<DataResult<GameDetailPayload>> {
+  const checkedAt = new Date().toISOString();
+  if (!/^\d+$/.test(gameId)) {
+    return {
+      status: 'unavailable',
+      label: 'Datos no disponibles',
+      reason: 'Identificador de partido inválido',
+      expectedSource: 'espn_nba_api',
+      checkedAt,
+    };
+  }
+
+  try {
+    const res = await fetch(`${ESPN_BASE}/summary?event=${gameId}`, {
+      next: { revalidate: 30 },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      return {
+        status: 'unavailable',
+        label: res.status === 404 ? 'Datos no disponibles' : 'Pendiente de conexión',
+        reason: `ESPN summary HTTP ${res.status}`,
+        expectedSource: 'espn_nba_api',
+        checkedAt,
+      };
+    }
+
+    const json = await res.json();
+    const comp = json.header?.competitions?.[0];
+    if (!comp) {
+      return {
+        status: 'unavailable',
+        label: 'Datos no disponibles',
+        reason: 'Encuentro no encontrado en ESPN Summary',
+        expectedSource: 'espn_nba_api',
+        checkedAt,
+      };
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const homeRaw = comp.competitors?.find((c: any) => c.homeAway === 'home');
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const awayRaw = comp.competitors?.find((c: any) => c.homeAway === 'away');
+    if (!homeRaw || !awayRaw) {
+      throw new Error('Competidores incompletos en ESPN Summary');
+    }
+
+    const state = comp.status?.type?.state;
+    const status: NbaGameSummary['status'] =
+      state === 'in' ? 'live' : state === 'post' ? 'final' : 'scheduled';
+
+    const homeOff = findTeamByTricode(homeRaw.team?.abbreviation);
+    const awayOff = findTeamByTricode(awayRaw.team?.abbreviation);
+    const homeTricode = homeOff?.tricode ?? String(homeRaw.team?.abbreviation ?? '');
+    const awayTricode = awayOff?.tricode ?? String(awayRaw.team?.abbreviation ?? '');
+
+    const summary: NbaGameSummary = {
+      gameId,
+      status,
+      startTimeIso: String(comp.date ?? new Date().toISOString()),
+      clockDetail: comp.status?.type?.shortDetail ? String(comp.status.type.shortDetail) : null,
+      venue: json.gameInfo?.venue?.fullName ? String(json.gameInfo.venue.fullName) : null,
+      broadcast: comp.broadcasts?.[0]?.media?.shortName
+        ? String(comp.broadcasts[0].media.shortName)
+        : null,
+      homeTeam: {
+        id: homeOff?.nbaId ?? String(homeRaw.team?.id ?? ''),
+        tricode: homeTricode,
+        name: homeOff?.fullName ?? String(homeRaw.team?.displayName ?? ''),
+        record: homeRaw.record?.[0]?.summary ? String(homeRaw.record[0].summary) : null,
+        score:
+          status === 'scheduled'
+            ? null
+            : Number.isFinite(Number(homeRaw.score))
+              ? Number(homeRaw.score)
+              : null,
+        logoUrl: getOfficialTeamLogoUrl(homeOff?.nbaId) ?? (homeRaw.team?.logos?.[0]?.href ?? null),
+        isWinner: Boolean(homeRaw.winner),
+      },
+      awayTeam: {
+        id: awayOff?.nbaId ?? String(awayRaw.team?.id ?? ''),
+        tricode: awayTricode,
+        name: awayOff?.fullName ?? String(awayRaw.team?.displayName ?? ''),
+        record: awayRaw.record?.[0]?.summary ? String(awayRaw.record[0].summary) : null,
+        score:
+          status === 'scheduled'
+            ? null
+            : Number.isFinite(Number(awayRaw.score))
+              ? Number(awayRaw.score)
+              : null,
+        logoUrl: getOfficialTeamLogoUrl(awayOff?.nbaId) ?? (awayRaw.team?.logos?.[0]?.href ?? null),
+        isWinner: Boolean(awayRaw.winner),
+      },
+    };
+
+    // Quarter linescores
+    const awayLines: number[] = (awayRaw.linescores ?? []).map(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (ls: any) => Number(ls.displayValue ?? 0)
+    );
+    const homeLines: number[] = (homeRaw.linescores ?? []).map(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (ls: any) => Number(ls.displayValue ?? 0)
+    );
+    const quarterScores =
+      awayLines.length > 0 && homeLines.length > 0
+        ? {
+            headers: awayLines.map((_, idx) => (idx < 4 ? `Q${idx + 1}` : `OT${idx - 3}`)),
+            away: awayLines,
+            home: homeLines,
+          }
+        : null;
+
+    // Team box stats
+    const boxTeams = json.boxscore?.teams ?? [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const awayTeamBox = boxTeams.find((t: any) => t.team?.abbreviation === awayRaw.team?.abbreviation);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const homeTeamBox = boxTeams.find((t: any) => t.team?.abbreviation === homeRaw.team?.abbreviation);
+    const teamStats: GameTeamBoxStat[] = [];
+    if (awayTeamBox?.statistics && homeTeamBox?.statistics) {
+      for (const st of homeTeamBox.statistics) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const awaySt = awayTeamBox.statistics.find((x: any) => x.name === st.name);
+        if (st.label && st.displayValue !== undefined) {
+          teamStats.push({
+            label: String(st.label),
+            homeValue: String(st.displayValue),
+            awayValue: awaySt?.displayValue !== undefined ? String(awaySt.displayValue) : '—',
+          });
+        }
+      }
+    }
+
+    // Player boxscores
+    const boxPlayers = json.boxscore?.players ?? [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const awayPlBox = boxPlayers.find((p: any) => p.team?.abbreviation === awayRaw.team?.abbreviation);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const homePlBox = boxPlayers.find((p: any) => p.team?.abbreviation === homeRaw.team?.abbreviation);
+    const awayPlayers = awayPlBox ? parsePlayerBoxGroup(awayPlBox) : [];
+    const homePlayers = homePlBox ? parsePlayerBoxGroup(homePlBox) : [];
+
+    // Injuries
+    const injuries: GameInjuryEntry[] = [];
+    for (const teamInj of json.injuries ?? []) {
+      const tricode =
+        findTeamByTricode(teamInj.team?.abbreviation)?.tricode ??
+        String(teamInj.team?.abbreviation ?? '');
+      for (const item of teamInj.injuries ?? []) {
+        if (!item?.athlete?.displayName) continue;
+        injuries.push({
+          playerId: item.athlete?.id ? String(item.athlete.id) : null,
+          playerName: String(item.athlete.displayName),
+          teamTricode: tricode,
+          status: mapInjuryStatus(item.status),
+          reason: item.shortComment || item.longComment ? String(item.shortComment ?? item.longComment) : null,
+          updatedAt: item.date ? String(item.date) : null,
+        });
+      }
+    }
+
+    // Recent form (lastFiveGames if present)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const parseLastFive = (teamId: string): GameRecentFormItem[] => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const entry = (json.lastFiveGames ?? []).find((x: any) => String(x.team?.id) === String(teamId));
+      if (!entry?.events) return [];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return entry.events.map((ev: any) => ({
+        dateIso: ev.gameDate ? String(ev.gameDate).slice(0, 10) : '',
+        opponentTricode: String(ev.opponent?.abbreviation ?? 'NBA'),
+        isHome: String(ev.atVs ?? '').toLowerCase() === 'vs',
+        score: String(ev.score ?? '—'),
+        result: ev.gameResult === 'W' ? 'W' : ev.gameResult === 'L' ? 'L' : null,
+      }));
+    };
+
+    return {
+      status: 'available',
+      data: {
+        summary,
+        quarterScores,
+        teamStats,
+        awayPlayers,
+        homePlayers,
+        injuries,
+        awayRecentGames: parseLastFive(awayRaw.team?.id),
+        homeRecentGames: parseLastFive(homeRaw.team?.id),
+      },
+      provenance: buildProvenance({
+        source: 'espn_nba_api',
+        gameDate: summary.startTimeIso.slice(0, 10),
+        fetchedAt: checkedAt,
+        statPeriod: status === 'live' ? 'live_in_game' : 'single_game',
+      }),
+    };
+  } catch (err) {
+    return {
+      status: 'unavailable',
+      label: 'Pendiente de conexión',
+      reason: err instanceof Error ? err.message : 'No fue posible cargar el partido',
       expectedSource: 'espn_nba_api',
       checkedAt,
     };

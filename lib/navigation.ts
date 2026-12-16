@@ -33,7 +33,7 @@ export const NBA_NAVIGATION_MAP: NavGroup[] = [
     label: 'General',
     items: [
       { id: 'dashboard', label: 'Dashboard', path: '/', matchPrefixes: ['/'], iconName: 'LayoutDashboard' },
-      { id: 'games', label: 'Partidos', path: '/games', matchPrefixes: ['/games'], iconName: 'CalendarDays', badge: 'Pronto' },
+      { id: 'games', label: 'Partidos', path: '/games', matchPrefixes: ['/games'], iconName: 'CalendarDays' },
       { id: 'players', label: 'Jugadores', path: '/players', matchPrefixes: ['/players'], iconName: 'Users' },
       { id: 'teams', label: 'Equipos', path: '/teams', matchPrefixes: ['/teams'], iconName: 'Shield', badge: 'Pronto' },
     ],

@@ -142,3 +142,61 @@ export interface SearchResultItem {
   sublabel: string;
   href: string;
 }
+
+export interface GameTeamBoxStat {
+  label: string;
+  homeValue: string;
+  awayValue: string;
+}
+
+export interface GamePlayerBoxRow {
+  playerId: string;
+  name: string;
+  position: string | null;
+  starter: boolean;
+  didNotPlay: boolean;
+  dnpReason: string | null;
+  min: string | null;
+  pts: string | null;
+  reb: string | null;
+  ast: string | null;
+  fg: string | null;
+  tp: string | null;
+  ft: string | null;
+  stl: string | null;
+  blk: string | null;
+  tov: string | null;
+  plusMinus: string | null;
+}
+
+export interface GameInjuryEntry {
+  playerId: string | null;
+  playerName: string;
+  teamTricode: string;
+  status: InjuryStatusLevel;
+  reason: string | null;
+  updatedAt: string | null;
+}
+
+export interface GameRecentFormItem {
+  dateIso: string;
+  opponentTricode: string;
+  isHome: boolean;
+  score: string;
+  result: 'W' | 'L' | null;
+}
+
+export interface GameDetailPayload {
+  summary: NbaGameSummary;
+  quarterScores: {
+    headers: string[];
+    away: number[];
+    home: number[];
+  } | null;
+  teamStats: GameTeamBoxStat[];
+  awayPlayers: GamePlayerBoxRow[];
+  homePlayers: GamePlayerBoxRow[];
+  injuries: GameInjuryEntry[];
+  awayRecentGames: GameRecentFormItem[];
+  homeRecentGames: GameRecentFormItem[];
+}
