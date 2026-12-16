@@ -1,0 +1,144 @@
+export type InjuryStatusLevel =
+  | 'AVAILABLE'
+  | 'PROBABLE'
+  | 'QUESTIONABLE'
+  | 'DOUBTFUL'
+  | 'OUT'
+  | 'UNKNOWN';
+
+export interface TeamScoreSide {
+  id: string;
+  tricode: string;
+  name: string;
+  record: string | null;
+  score: number | null;
+  logoUrl: string | null;
+  isWinner?: boolean;
+}
+
+export interface NbaGameSummary {
+  gameId: string;
+  status: 'scheduled' | 'live' | 'final';
+  startTimeIso: string;
+  clockDetail: string | null;
+  venue: string | null;
+  broadcast: string | null;
+  homeTeam: TeamScoreSide;
+  awayTeam: TeamScoreSide;
+}
+
+export interface FeaturedPlayerCardData {
+  playerId: string;
+  fullName: string;
+  teamTricode: string;
+  position: string | null;
+  headshotUrl: string | null;
+  statLabel: string;
+  statValue: number;
+  gameLabel: string;
+  injuryStatus: InjuryStatusLevel;
+}
+
+export interface DashboardPayload {
+  dateIso: string;
+  scheduledGames: NbaGameSummary[];
+  recentResults: NbaGameSummary[];
+  upcomingGames: NbaGameSummary[];
+  featuredPlayers: FeaturedPlayerCardData[];
+}
+
+export interface PlayerBio {
+  playerId: string;
+  nbaId: string | null;
+  fullName: string;
+  jerseyNumber: string | null;
+  position: string | null;
+  teamId: string | null;
+  teamTricode: string | null;
+  teamName: string | null;
+  teamLogoUrl: string | null;
+  headshotUrl: string | null;
+  age: number | null;
+  birthDate: string | null;
+  height: string | null;
+  weight: string | null;
+  experience: string | null;
+  college: string | null;
+  draftInfo: string | null;
+  injuryStatus: InjuryStatusLevel;
+  injuryReason: string | null;
+  injuryUpdatedAt: string | null;
+}
+
+export interface PlayerStatLine {
+  season: string;
+  teamTricode: string | null;
+  gp: number | null;
+  min: number | null;
+  pts: number | null;
+  reb: number | null;
+  ast: number | null;
+  tpm: number | null;
+  stl: number | null;
+  blk: number | null;
+  tov: number | null;
+  fgPct: number | null;
+  tpPct: number | null;
+  ftPct: number | null;
+}
+
+export interface PlayerAdvancedStats {
+  tsPct: number | null;
+  efgPct: number | null;
+  usgPct: number | null;
+  per: number | null;
+  ortg: number | null;
+  drtg: number | null;
+  netRtg: number | null;
+  astToRatio: number | null;
+  plusMinus: number | null;
+}
+
+export interface PlayerGameLogEntry {
+  gameId: string;
+  dateIso: string;
+  season: string;
+  opponentTricode: string;
+  opponentName: string;
+  isHome: boolean;
+  result: 'W' | 'L' | null;
+  scoreLabel: string | null;
+  didNotPlay: boolean;
+  isStarter: boolean | null;
+  min: number | null;
+  pts: number | null;
+  reb: number | null;
+  ast: number | null;
+  tpm: number | null;
+  stl: number | null;
+  blk: number | null;
+  tov: number | null;
+  fgm: number | null;
+  fga: number | null;
+  tpmAtt: number | null;
+  ftm: number | null;
+  fta: number | null;
+  plusMinus: number | null;
+}
+
+export interface PlayerProfilePayload {
+  bio: PlayerBio;
+  currentSeason: PlayerStatLine | null;
+  advancedStats: PlayerAdvancedStats | null;
+  seasonHistory: PlayerStatLine[];
+  gameLogs: PlayerGameLogEntry[];
+  availableSeasons: string[];
+}
+
+export interface SearchResultItem {
+  kind: 'player' | 'team' | 'game';
+  id: string;
+  label: string;
+  sublabel: string;
+  href: string;
+}
