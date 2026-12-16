@@ -9,6 +9,7 @@ import {
   Minus,
   RefreshCw,
 } from 'lucide-react';
+import { formatBogotaTime } from '@/lib/nba/date-time';
 import type { InjuryStatusLevel } from '@/types/nba';
 import type { DataSourceMeta } from '@/types/provenance';
 
@@ -172,16 +173,7 @@ export function DataSourceIndicator({
   className?: string;
 }) {
   const connected = source.connected !== false;
-  const formattedTime = (() => {
-    try {
-      return new Date(source.lastUpdatedIso).toLocaleTimeString('es-CO', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return '—';
-    }
-  })();
+  const formattedTime = formatBogotaTime(source.lastUpdatedIso);
 
   return (
     <div

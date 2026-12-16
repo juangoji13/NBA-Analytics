@@ -30,7 +30,10 @@ export interface DataProvenance {
   sampleSize: number | null;
 }
 
-export type UnavailableStatus = 'Datos no disponibles' | 'Pendiente de conexión';
+export type UnavailableStatus =
+  | 'Datos no disponibles'
+  | 'Pendiente de conexión'
+  | 'No fue posible obtener los datos';
 
 export type DataResult<T> =
   | {

@@ -9,13 +9,12 @@ import {
   LoadingState,
   PageHeader,
 } from '@/components';
+import { getBogotaDateIso } from '@/lib/nba/date-time';
 import type { NbaGameSummary } from '@/types/nba';
 import type { DataResult } from '@/types/provenance';
 
 function offsetDate(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return getBogotaDateIso(days);
 }
 
 export default function GamesPage() {

@@ -1,3 +1,4 @@
+import { getBogotaDateIso } from '@/lib/nba/date-time';
 import { findTeamByTricode, getOfficialTeamLogoUrl, NBA_TEAMS } from '@/lib/nba/teams';
 import type {
   DashboardPayload,
@@ -149,35 +150,40 @@ function parseScoreboardGames(events: any[]): {
 
 export async function fetchDashboardData(): Promise<DataResult<DashboardPayload>> {
   const checkedAt = new Date().toISOString();
-  const today = new Date();
-  const yesterday = new Date(today);
-  yesterday.setDate(today.getDate() - 1);
-  const tomorrow = new Date(today);
-  tomorrow.setDate(today.getDate() + 1);
+  const todayIso = getBogotaDateIso(0);
+  const yesterdayIso = getBogotaDateIso(-1);
+  const tomorrowIso = getBogotaDateIso(1);
 
   try {
-    const [todayRes, yestRes, tomRes] = await Promise.all([
-      fetch(`${ESPN_BASE}/scoreboard?dates=${formatEspnDateParam(today)}`, {
+    const [todaySettled, yestSettled, tomSettled] = await Promise.allSettled([
+      fetch(`${ESPN_BASE}/scoreboard?dates=${todayIso.replace(/-/g, '')}`, {
         next: { revalidate: 60 },
         signal: AbortSignal.timeout(8000),
       }),
-      fetch(`${ESPN_BASE}/scoreboard?dates=${formatEspnDateParam(yesterday)}`, {
+      fetch(`${ESPN_BASE}/scoreboard?dates=${yesterdayIso.replace(/-/g, '')}`, {
         next: { revalidate: 300 },
         signal: AbortSignal.timeout(8000),
       }),
-      fetch(`${ESPN_BASE}/scoreboard?dates=${formatEspnDateParam(tomorrow)}`, {
+      fetch(`${ESPN_BASE}/scoreboard?dates=${tomorrowIso.replace(/-/g, '')}`, {
         next: { revalidate: 300 },
         signal: AbortSignal.timeout(8000),
       }),
     ]);
 
-    if (!todayRes.ok) {
-      throw new Error(`ESPN scoreboard HTTP ${todayRes.status}`);
+    if (todaySettled.status !== 'fulfilled' || !todaySettled.value.ok) {
+      const code = todaySettled.status === 'fulfilled' ? todaySettled.value.status : 'TIMEOUT';
+      throw new Error(`ESPN scoreboard HTTP ${code}`);
     }
 
-    const todayJson = await todayRes.json();
-    const yestJson = yestRes.ok ? await yestRes.json() : { events: [] };
-    const tomJson = tomRes.ok ? await tomRes.json() : { events: [] };
+    const todayJson = await todaySettled.value.json();
+    const yestJson =
+      yestSettled.status === 'fulfilled' && yestSettled.value.ok
+        ? await yestSettled.value.json()
+        : { events: [] };
+    const tomJson =
+      tomSettled.status === 'fulfilled' && tomSettled.value.ok
+        ? await tomSettled.value.json()
+        : { events: [] };
 
     const todayParsed = parseScoreboardGames(todayJson.events ?? []);
     const yestParsed = parseScoreboardGames(yestJson.events ?? []);
@@ -203,7 +209,7 @@ export async function fetchDashboardData(): Promise<DataResult<DashboardPayload>
     return {
       status: 'available',
       data: {
-        dateIso: today.toISOString().slice(0, 10),
+        dateIso: todayIso,
         scheduledGames,
         recentResults,
         upcomingGames,
@@ -211,7 +217,7 @@ export async function fetchDashboardData(): Promise<DataResult<DashboardPayload>
       },
       provenance: buildProvenance({
         source: 'espn_nba_api',
-        gameDate: today.toISOString().slice(0, 10),
+        gameDate: todayIso,
         fetchedAt: checkedAt,
         statPeriod: 'single_game',
       }),
@@ -219,7 +225,7 @@ export async function fetchDashboardData(): Promise<DataResult<DashboardPayload>
   } catch (err) {
     return {
       status: 'unavailable',
-      label: 'Pendiente de conexión',
+      label: 'No fue posible obtener los datos',
       reason: err instanceof Error ? err.message : 'No fue posible conectar con ESPN NBA API',
       expectedSource: 'espn_nba_api',
       checkedAt,
@@ -533,7 +539,7 @@ export async function fetchGamesByDate(
   const checkedAt = new Date().toISOString();
   const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(dateIso)
     ? dateIso
-    : new Date().toISOString().slice(0, 10);
+    : getBogotaDateIso(0);
   const espnDate = cleanDate.replace(/-/g, '');
 
   try {

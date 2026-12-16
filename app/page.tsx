@@ -14,6 +14,7 @@ import {
   PageHeader,
   TeamCard,
 } from '@/components';
+import { getBogotaDateIso } from '@/lib/nba/date-time';
 import { NBA_TEAMS } from '@/lib/nba/teams';
 import type { DashboardPayload } from '@/types/nba';
 import type { DataResult } from '@/types/provenance';
@@ -72,7 +73,7 @@ export default function DashboardPage() {
     });
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getBogotaDateIso(0);
   const favoriteTeamObjects = NBA_TEAMS.filter((t) => favorites.includes(t.tricode));
 
   return (

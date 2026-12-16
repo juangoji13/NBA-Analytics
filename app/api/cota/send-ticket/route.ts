@@ -41,23 +41,53 @@ export async function POST(req: NextRequest) {
     const supabaseAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     const isSupabaseReady =
       Boolean(supabaseUrl && supabaseAnon) &&
-      !String(supabaseUrl).includes('your-project.supabase.co');
-
-    const payload = buildCotaDraftPayload(
-      jwt ? jwt.slice(0, 16) : 'local-preview',
-      parsed.data.legs,
-      parsed.data.bookmakerName
-    );
+      !String(supabaseUrl).includes('your-project.supabase.co') &&
+      !String(supabaseAnon).includes('your-supabase-anon-key');
 
     if (!isSupabaseReady || !jwt) {
+      const previewPayload = buildCotaDraftPayload(
+        'local-preview',
+        parsed.data.legs,
+        parsed.data.bookmakerName
+      );
       return NextResponse.json({
         sent: false,
         status: 'pending_connection',
         message:
           'Pendiente de conexión con Supabase/Cota. El payload transaccional idempotente fue validado y generado sin modificar producción.',
-        payload,
+        payload: previewPayload,
       });
     }
+
+    // Verify JWT and obtain real user.id from Supabase Auth (never slice raw JWT)
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        apikey: supabaseAnon!,
+        Authorization: `Bearer ${jwt}`,
+      },
+      signal: AbortSignal.timeout(6000),
+    });
+
+    if (!userRes.ok) {
+      return NextResponse.json(
+        { error: 'Sesión de usuario inválida o expirada' },
+        { status: 401 }
+      );
+    }
+
+    const userJson = (await userRes.json()) as { id?: string };
+    if (!userJson.id) {
+      return NextResponse.json(
+        { error: 'No se pudo identificar al usuario autenticado' },
+        { status: 401 }
+      );
+    }
+
+    const payload = buildCotaDraftPayload(
+      userJson.id,
+      parsed.data.legs,
+      parsed.data.bookmakerName
+    );
 
     const rpcRes = await fetch(`${supabaseUrl}/rest/v1/rpc/create_prediction_draft`, {
       method: 'POST',

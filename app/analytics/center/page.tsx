@@ -8,9 +8,9 @@ import { NBA_TEAMS } from '@/lib/nba/teams';
 export default function AnalysisCenterPage() {
   const [teamA, setTeamA] = useState('BOS');
   const [teamB, setTeamB] = useState('LAL');
-  const [baselineMean, setBaselineMean] = useState('24.5');
-  const [sampleSize, setSampleSize] = useState('15');
-  const [missingUsage, setMissingUsage] = useState('25');
+  const [baselineMean, setBaselineMean] = useState('');
+  const [sampleSize, setSampleSize] = useState('');
+  const [missingUsage, setMissingUsage] = useState('');
 
   const scenario = useMemo(() => {
     const mean = Number(baselineMean);
@@ -84,7 +84,8 @@ export default function AnalysisCenterPage() {
               step="0.5"
               value={baselineMean}
               onChange={(e) => setBaselineMean(e.target.value)}
-              className="tabular-nums mt-1.5 w-full rounded-[8px] border border-[var(--border-analysis)] bg-[var(--bg-analysis-surface)] px-3 py-2 text-sm text-white"
+              placeholder="Ej. 24.5"
+              className="tabular-nums mt-1.5 w-full rounded-[8px] border border-[var(--border-analysis)] bg-[var(--bg-analysis-surface)] px-3 py-2 text-sm text-white placeholder:text-[var(--text-analysis-secondary)]"
             />
           </div>
           <div>
@@ -96,7 +97,8 @@ export default function AnalysisCenterPage() {
               min="1"
               value={sampleSize}
               onChange={(e) => setSampleSize(e.target.value)}
-              className="tabular-nums mt-1.5 w-full rounded-[8px] border border-[var(--border-analysis)] bg-[var(--bg-analysis-surface)] px-3 py-2 text-sm text-white"
+              placeholder="Ej. 15"
+              className="tabular-nums mt-1.5 w-full rounded-[8px] border border-[var(--border-analysis)] bg-[var(--bg-analysis-surface)] px-3 py-2 text-sm text-white placeholder:text-[var(--text-analysis-secondary)]"
             />
           </div>
           <div>
@@ -109,7 +111,8 @@ export default function AnalysisCenterPage() {
               max="45"
               value={missingUsage}
               onChange={(e) => setMissingUsage(e.target.value)}
-              className="tabular-nums mt-1.5 w-full rounded-[8px] border border-[var(--border-analysis)] bg-[var(--bg-analysis-surface)] px-3 py-2 text-sm text-white"
+              placeholder="Ej. 25"
+              className="tabular-nums mt-1.5 w-full rounded-[8px] border border-[var(--border-analysis)] bg-[var(--bg-analysis-surface)] px-3 py-2 text-sm text-white placeholder:text-[var(--text-analysis-secondary)]"
             />
           </div>
         </div>

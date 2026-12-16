@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Calendar, Clock, MapPin } from 'lucide-react';
+import { formatBogotaDateLabel, formatBogotaTime } from '@/lib/nba/date-time';
 import type { NbaGameSummary, PlayerBio } from '@/types/nba';
 import type { NbaTeamOfficial } from '@/lib/nba/teams';
 import { InjuryBadge } from './States';
@@ -57,16 +58,7 @@ export function GameCard({
   game: NbaGameSummary;
   className?: string;
 }) {
-  const timeStr = (() => {
-    try {
-      return new Date(game.startTimeIso).toLocaleTimeString('es-CO', {
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-    } catch {
-      return '—';
-    }
-  })();
+  const timeStr = formatBogotaTime(game.startTimeIso);
 
   const statusBadge =
     game.status === 'live'
@@ -296,25 +288,14 @@ export function PlayerHeader({
 }
 
 export function DateMetaStrip({ dateIso }: { dateIso: string }) {
-  const formatted = (() => {
-    try {
-      return new Date(`${dateIso}T12:00:00`).toLocaleDateString('es-CO', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      });
-    } catch {
-      return dateIso;
-    }
-  })();
+  const formatted = formatBogotaDateLabel(dateIso);
 
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
       <Calendar className="h-3.5 w-3.5 text-[var(--accent-primary-text)]" />
-      <span className="capitalize">{formatted}</span>
+      <span>{formatted}</span>
       <Clock className="ml-2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-      <span className="tabular-nums text-[var(--text-muted)]">Hora local</span>
+      <span className="tabular-nums text-[var(--text-muted)]">Colombia (UTC-5)</span>
     </span>
   );
 }

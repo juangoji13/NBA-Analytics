@@ -23,10 +23,10 @@ export default function TicketBuilderPage() {
   const [teamTricode, setTeamTricode] = useState('NBA');
   const [marketKey, setMarketKey] = useState<TicketMarketKey>('pts');
   const [operator, setOperator] = useState<'>=' | '<='>('>=');
-  const [line, setLine] = useState('24.5');
-  const [odds, setOdds] = useState('1.85');
+  const [line, setLine] = useState('');
+  const [odds, setOdds] = useState('');
   const [bookmakerName, setBookmakerName] = useState('Betano');
-  const [suggestedStake, setSuggestedStake] = useState('20000');
+  const [suggestedStake, setSuggestedStake] = useState('');
   const [legs, setLegs] = useState<TicketSelectionInput[]>([]);
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -77,9 +77,12 @@ export default function TicketBuilderPage() {
     setFeedback(null);
   }
 
-  const combinedOdds = Number(legs.reduce((a, l) => a * l.odds, 1).toFixed(2));
-  const numericStake = Number(suggestedStake) || 0;
-  const potentialReturn = Math.round(numericStake * combinedOdds);
+  const combinedOdds =
+    legs.length > 0 ? Number(legs.reduce((a, l) => a * l.odds, 1).toFixed(2)) : 0;
+  const parsedStake = Number(suggestedStake);
+  const numericStake = Number.isFinite(parsedStake) && parsedStake > 0 ? parsedStake : 0;
+  const potentialReturn = legs.length > 0 ? Math.round(numericStake * combinedOdds) : 0;
+  const potentialProfit = legs.length > 0 && numericStake > 0 ? Math.max(0, potentialReturn - numericStake) : 0;
 
   function saveDraftLocally(statusLabel: 'draft' | 'executed' = 'draft') {
     if (legs.length === 0) return;
@@ -327,23 +330,36 @@ export default function TicketBuilderPage() {
             <div className="mt-6 space-y-3 border-t border-[var(--border-subtle)] pt-4 text-sm">
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Cuota combinada</span>
-                <span className="tabular-nums font-semibold">@{legs.length > 0 ? combinedOdds.toFixed(2) : '1.00'}</span>
+                <span className="tabular-nums font-semibold">
+                  {legs.length > 0 ? `@${combinedOdds.toFixed(2)}` : '—'}
+                </span>
               </div>
               <div>
-                <label className="block text-xs text-[var(--text-muted)]">Importe sugerido (referencia)</label>
+                <label className="block text-xs text-[var(--text-muted)]">Importe a simular (opcional)</label>
                 <input
                   type="number"
                   min="0"
                   step="1000"
                   value={suggestedStake}
                   onChange={(e) => setSuggestedStake(e.target.value)}
-                  className="tabular-nums mt-1 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm"
+                  placeholder="Ingresa un importe"
+                  className="tabular-nums mt-1 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm placeholder:text-[var(--text-muted)]"
                 />
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Retorno potencial</span>
                 <span className="tabular-nums font-semibold">
-                  ${potentialReturn.toLocaleString('es-CO')}
+                  {legs.length > 0 && numericStake > 0
+                    ? `$${potentialReturn.toLocaleString('es-CO')}`
+                    : '—'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--text-muted)]">Ganancia potencial</span>
+                <span className="tabular-nums font-semibold text-[var(--status-success)]">
+                  {legs.length > 0 && numericStake > 0
+                    ? `$${potentialProfit.toLocaleString('es-CO')}`
+                    : '—'}
                 </span>
               </div>
             </div>
