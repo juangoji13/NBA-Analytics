@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Send, Trash2 } from 'lucide-react';
 import { EmptyState, PageHeader } from '@/components';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import type { ForecastHistoryRecord } from '@/lib/nba/performance-metrics';
 import {
   mapNbaMarketToCota,
@@ -113,9 +114,16 @@ export default function TicketBuilderPage() {
     setSending(true);
     setFeedback(null);
     try {
+      const sb = createBrowserSupabaseClient();
+      const sessionData = sb ? await sb.auth.getSession() : null;
+      const accessToken = sessionData?.data.session?.access_token;
+
       const res = await fetch('/api/cota/send-ticket', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
         body: JSON.stringify({ bookmakerName, legs }),
       });
       const json = await res.json();

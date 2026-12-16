@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { NBA_NAVIGATION_MAP, type NavItem } from '@/lib/navigation';
+import { createBrowserSupabaseClient, isSupabaseConfigured } from '@/lib/supabase/client';
 import type { SearchResultItem } from '@/types/nba';
 import type { DataResult } from '@/types/provenance';
 
@@ -266,16 +267,71 @@ export function Topbar({
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={onToggleTheme}
-        aria-label="Cambiar tema claro u oscuro"
-        className="transition-functional inline-flex items-center gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-interactive-hover)]"
-      >
-        {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        <span className="hidden sm:inline">{theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}</span>
-      </button>
+      <div className="flex items-center gap-2">
+        <AuthStatusPill />
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label="Cambiar tema claro u oscuro"
+          className="transition-functional inline-flex items-center gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-interactive-hover)]"
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          <span className="hidden sm:inline">{theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}</span>
+        </button>
+      </div>
     </header>
+  );
+}
+
+function AuthStatusPill() {
+  const [email, setEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sb = createBrowserSupabaseClient();
+    if (!sb) return;
+    sb.auth.getUser().then(({ data }) => {
+      setEmail(data.user?.email ?? null);
+    });
+    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
+      setEmail(session?.user?.email ?? null);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  if (!isSupabaseConfigured) {
+    return (
+      <Link
+        href="/login"
+        className="transition-functional rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+      >
+        Supabase: Pendiente
+      </Link>
+    );
+  }
+
+  if (!email) {
+    return (
+      <Link
+        href="/login"
+        className="transition-functional rounded-[8px] border border-[var(--accent-primary)] bg-[var(--accent-primary)] px-3 py-2 text-xs font-medium text-white hover:bg-[var(--accent-primary-hover)]"
+      >
+        Iniciar sesión
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        const sb = createBrowserSupabaseClient();
+        await sb?.auth.signOut();
+      }}
+      title={`Conectado como ${email} (clic para salir)`}
+      className="transition-functional max-w-[160px] truncate rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-interactive-hover)]"
+    >
+      {email} · Salir
+    </button>
   );
 }
 
