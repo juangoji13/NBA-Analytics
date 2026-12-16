@@ -11,14 +11,24 @@ import {
   type TicketMarketKey,
   type TicketSelectionInput,
 } from '@/services/cota-bridge/ticket-builder';
-import type { NbaGameSummary } from '@/types/nba';
+import type { NbaGameSummary, SearchResultItem, TeamDetailPayload } from '@/types/nba';
 import type { DataResult } from '@/types/provenance';
+
+interface PlayerSuggestion {
+  playerId: string;
+  fullName: string;
+  teamTricode: string;
+  sublabel: string;
+}
 
 const HISTORY_STORAGE_KEY = 'nba-analytics:ticket-history:v1';
 
 export default function TicketBuilderPage() {
   const [games, setGames] = useState<NbaGameSummary[]>([]);
   const [selectedGameId, setSelectedGameId] = useState('');
+  const [matchRoster, setMatchRoster] = useState<PlayerSuggestion[]>([]);
+  const [remoteSuggestions, setRemoteSuggestions] = useState<PlayerSuggestion[]>([]);
+  const [playerDropdownOpen, setPlayerDropdownOpen] = useState(false);
   const [playerName, setPlayerName] = useState('');
   const [playerId, setPlayerId] = useState('');
   const [teamTricode, setTeamTricode] = useState('NBA');
@@ -44,6 +54,72 @@ export default function TicketBuilderPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const game = games.find((g) => g.gameId === selectedGameId);
+    if (!game) {
+      setMatchRoster([]);
+      return;
+    }
+    let active = true;
+    Promise.all([
+      fetch(`/api/nba/teams/${game.awayTeam.tricode}`).then((r) => r.json() as Promise<DataResult<TeamDetailPayload>>),
+      fetch(`/api/nba/teams/${game.homeTeam.tricode}`).then((r) => r.json() as Promise<DataResult<TeamDetailPayload>>),
+    ])
+      .then(([awayRes, homeRes]) => {
+        if (!active) return;
+        const list: PlayerSuggestion[] = [];
+        for (const [res, tricode] of [
+          [awayRes, game.awayTeam.tricode],
+          [homeRes, game.homeTeam.tricode],
+        ] as const) {
+          if (res.status === 'available') {
+            for (const p of res.data.roster) {
+              list.push({
+                playerId: p.playerId,
+                fullName: p.fullName,
+                teamTricode: tricode,
+                sublabel: `${tricode}${p.position ? ` · ${p.position}` : ''}`,
+              });
+            }
+          }
+        }
+        setMatchRoster(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [games, selectedGameId]);
+
+  useEffect(() => {
+    const q = playerName.trim();
+    if (q.length < 2) {
+      setRemoteSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/nba/search?q=${encodeURIComponent(q)}`);
+        const json = (await res.json()) as DataResult<SearchResultItem[]>;
+        if (json.status === 'available') {
+          setRemoteSuggestions(
+            json.data
+              .filter((x) => x.kind === 'player')
+              .map((x) => ({
+                playerId: x.id,
+                fullName: x.label,
+                teamTricode: x.sublabel.slice(0, 3).toUpperCase() || 'NBA',
+                sublabel: x.sublabel,
+              }))
+          );
+        }
+      } catch {
+        // ignore
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [playerName]);
 
   function addSelection(e: React.FormEvent) {
     e.preventDefault();
@@ -185,15 +261,61 @@ export default function TicketBuilderPage() {
                 </select>
               </div>
 
-              <div>
+              <div className="relative">
                 <label className="block text-xs font-medium text-[var(--text-muted)]">Jugador</label>
                 <input
                   type="text"
                   value={playerName}
-                  onChange={(e) => setPlayerName(e.target.value)}
-                  placeholder="Ej. Jayson Tatum"
+                  onFocus={() => setPlayerDropdownOpen(true)}
+                  onBlur={() => setTimeout(() => setPlayerDropdownOpen(false), 180)}
+                  onChange={(e) => {
+                    setPlayerName(e.target.value);
+                    setPlayerId('');
+                    setPlayerDropdownOpen(true);
+                  }}
+                  placeholder="Buscar jugador del partido o NBA..."
                   className="mt-1.5 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm"
                 />
+                {playerDropdownOpen &&
+                (matchRoster.length > 0 || remoteSuggestions.length > 0) ? (
+                  <ul className="absolute top-full left-0 z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-1 shadow-md">
+                    {(() => {
+                      const q = playerName.trim().toLowerCase();
+                      const localMatches = q
+                        ? matchRoster.filter((p) => p.fullName.toLowerCase().includes(q))
+                        : matchRoster.slice(0, 12);
+                      const combined =
+                        localMatches.length > 0 ? localMatches : remoteSuggestions;
+                      if (combined.length === 0) {
+                        return (
+                          <li className="px-3 py-2 text-xs text-[var(--text-muted)]">
+                            Sin coincidencias
+                          </li>
+                        );
+                      }
+                      return combined.slice(0, 12).map((p) => (
+                        <li key={`${p.playerId}-${p.teamTricode}`}>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setPlayerName(p.fullName);
+                              setPlayerId(p.playerId);
+                              setTeamTricode(p.teamTricode);
+                              setPlayerDropdownOpen(false);
+                            }}
+                            className="flex w-full items-center justify-between rounded-[6px] px-3 py-1.5 text-left text-xs hover:bg-[var(--bg-surface)]"
+                          >
+                            <span className="font-medium text-[var(--text-primary)]">
+                              {p.fullName}
+                            </span>
+                            <span className="text-[var(--text-muted)]">{p.sublabel}</span>
+                          </button>
+                        </li>
+                      ));
+                    })()}
+                  </ul>
+                ) : null}
               </div>
 
               <div>

@@ -124,24 +124,31 @@ function parseScoreboardGames(events: any[]): {
       },
     });
 
-    // Extract real game leaders if available
+    // Extract real game leaders (PTS, REB, AST) if available
     for (const side of [homeRaw, awayRaw]) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const ptsLeader = side.leaders?.find((l: any) => l.name === 'points')?.leaders?.[0];
-      const athlete = ptsLeader?.athlete;
-      if (athlete?.id && athlete?.displayName && Number.isFinite(Number(ptsLeader?.value))) {
-        const teamOff = findTeamByTricode(side.team?.abbreviation);
-        featured.push({
-          playerId: String(athlete.id),
-          fullName: String(athlete.displayName),
-          teamTricode: teamOff?.tricode ?? String(side.team?.abbreviation ?? ''),
-          position: athlete.position?.abbreviation ? String(athlete.position.abbreviation) : null,
-          headshotUrl: athlete.headshot ? String(athlete.headshot) : null,
-          statLabel: 'PTS',
-          statValue: Number(ptsLeader.value),
-          gameLabel: `${awayOfficial?.tricode ?? awayRaw.team?.abbreviation} @ ${homeOfficial?.tricode ?? homeRaw.team?.abbreviation}`,
-          injuryStatus: 'AVAILABLE',
-        });
+      const teamOff = findTeamByTricode(side.team?.abbreviation);
+      const gameLabel = `${awayOfficial?.tricode ?? awayRaw.team?.abbreviation} @ ${homeOfficial?.tricode ?? homeRaw.team?.abbreviation}`;
+      for (const [espnName, shortLabel] of [
+        ['points', 'PTS'],
+        ['rebounds', 'REB'],
+        ['assists', 'AST'],
+      ] as const) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const leader = side.leaders?.find((l: any) => l.name === espnName)?.leaders?.[0];
+        const athlete = leader?.athlete;
+        if (athlete?.id && athlete?.displayName && Number.isFinite(Number(leader?.value))) {
+          featured.push({
+            playerId: String(athlete.id),
+            fullName: String(athlete.displayName),
+            teamTricode: teamOff?.tricode ?? String(side.team?.abbreviation ?? ''),
+            position: athlete.position?.abbreviation ? String(athlete.position.abbreviation) : null,
+            headshotUrl: athlete.headshot ? String(athlete.headshot) : null,
+            statLabel: shortLabel,
+            statValue: Number(leader.value),
+            gameLabel,
+            injuryStatus: 'AVAILABLE',
+          });
+        }
       }
     }
   }
@@ -199,13 +206,14 @@ export async function fetchDashboardData(): Promise<DataResult<DashboardPayload>
 
     const dedupFeaturedMap = new Map<string, FeaturedPlayerCardData>();
     for (const p of [...todayParsed.featured, ...yestParsed.featured]) {
-      if (!dedupFeaturedMap.has(p.playerId)) {
-        dedupFeaturedMap.set(p.playerId, p);
+      const key = `${p.playerId}:${p.statLabel}`;
+      if (!dedupFeaturedMap.has(key)) {
+        dedupFeaturedMap.set(key, p);
       }
     }
     const featuredPlayers = [...dedupFeaturedMap.values()]
       .sort((a, b) => b.statValue - a.statValue)
-      .slice(0, 6);
+      .slice(0, 18);
 
     return {
       status: 'available',
@@ -955,6 +963,38 @@ export async function fetchTeamDetail(
       }
     }
 
+    const orderedRecent = recentGames.slice(-8).reverse();
+    if (orderedRecent.length > 0) {
+      try {
+        const lastRes = await fetch(
+          `${ESPN_BASE}/summary?event=${orderedRecent[0].gameId}`,
+          { next: { revalidate: 300 }, signal: AbortSignal.timeout(5000) }
+        );
+        if (lastRes.ok) {
+          const lastJson = await lastRes.json();
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const teamBox = (lastJson.boxscore?.players ?? []).find((p: any) => {
+            const off = findTeamByTricode(p.team?.abbreviation);
+            return off?.tricode === team.tricode;
+          });
+          if (teamBox) {
+            const boxRows = parsePlayerBoxGroup(teamBox);
+            const boxMap = new Map(boxRows.map((r) => [r.playerId, r]));
+            for (const rp of roster) {
+              const b = boxMap.get(rp.playerId);
+              if (b) {
+                const minNum = b.didNotPlay ? 0 : Number(b.min);
+                rp.lastGameMin = Number.isFinite(minNum) ? minNum : null;
+                rp.isStarter = b.starter;
+              }
+            }
+          }
+        }
+      } catch {
+        // Optional enrichment; keep roster intact if timeout
+      }
+    }
+
     return {
       status: 'available',
       data: {
@@ -971,7 +1011,7 @@ export async function fetchTeamDetail(
         oppPpg: completedCount > 0 ? Number((totalAllowed / completedCount).toFixed(1)) : null,
         sampleSizeGames: completedCount,
         roster,
-        recentGames: recentGames.slice(-8).reverse(),
+        recentGames: orderedRecent,
         upcomingGames: upcomingGames.slice(0, 6),
       },
       provenance: buildProvenance({

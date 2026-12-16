@@ -219,6 +219,8 @@ export interface TeamRosterPlayer {
   experience: string | null;
   injuryStatus: InjuryStatusLevel;
   injuryReason: string | null;
+  lastGameMin?: number | null;
+  isStarter?: boolean | null;
 }
 
 export interface TeamScheduleGame {

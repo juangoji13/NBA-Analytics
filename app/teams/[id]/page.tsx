@@ -4,7 +4,6 @@ import React, { use, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   DepthChart,
-  EmptyState,
   ErrorState,
   InjuryBadge,
   LoadingState,
@@ -67,15 +66,28 @@ export default function TeamDetailPage({
     };
     if (result?.status !== 'available') return empty;
 
-    for (const p of result.data.roster) {
-      const bucket = mapOfficialPos(p.position);
+    const sortedRoster = [...result.data.roster].sort((a, b) => {
+      const aStart = a.isStarter ? 1 : 0;
+      const bStart = b.isStarter ? 1 : 0;
+      if (aStart !== bStart) return bStart - aStart;
+      return (b.lastGameMin ?? -1) - (a.lastGameMin ?? -1);
+    });
+
+    for (const p of sortedRoster) {
+      const raw = (p.position ?? '').toUpperCase();
+      let bucket: 'PG' | 'SG' | 'SF' | 'PF' | 'C' = mapOfficialPos(p.position);
+      if (raw === 'G') {
+        bucket = empty.PG.length <= empty.SG.length ? 'PG' : 'SG';
+      } else if (raw === 'F') {
+        bucket = empty.SF.length <= empty.PF.length ? 'SF' : 'PF';
+      }
       const order = (empty[bucket].length + 1) as 1 | 2 | 3;
       if (order <= 3) {
         empty[bucket].push({
           playerId: p.playerId,
           name: p.fullName,
           roleOrder: order,
-          avgMinutes: null, // No se inventan minutos proyectados si no están conectados
+          avgMinutes: p.lastGameMin ?? null,
         });
       }
     }
@@ -338,12 +350,6 @@ export default function TeamDetailPage({
           </div>
 
           <DepthChart positions={depthPositions} />
-
-          <EmptyState
-            title="Rotaciones y minutos compartidos: Datos no disponibles"
-            description="El desglose de minutos compartidos y quintetos más utilizados estará disponible cuando se habilite el módulo avanzado de rotaciones."
-            compact
-          />
         </section>
       )}
     </div>

@@ -24,6 +24,18 @@ export default function SettingsPage() {
 
     resolveRuntimeSupabaseClient().then(async ({ client }) => {
       if (!client) return;
+      const { data: sessionRes } = await client.auth.getSession();
+      const uid = sessionRes.session?.user?.id;
+      if (uid) {
+        setUserId(uid);
+        const { data: prof } = await client
+          .from('profiles')
+          .select('display_name')
+          .eq('id', uid)
+          .maybeSingle();
+        if (prof?.display_name) setDisplayName(prof.display_name);
+        return;
+      }
       const { data: userRes } = await client.auth.getUser();
       if (!userRes.user) return;
       setUserId(userRes.user.id);
