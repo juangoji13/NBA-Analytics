@@ -3,6 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import { Send, Trash2 } from 'lucide-react';
 import { EmptyState, PageHeader } from '@/components';
+import {
+  formatOddsDisplay,
+  parseOddsToDecimal,
+  readOddsFormatPreference,
+  type OddsFormat,
+} from '@/lib/nba/odds-format';
 import { resolveRuntimeSupabaseClient } from '@/lib/supabase/client';
 import type { ForecastHistoryRecord } from '@/lib/nba/performance-metrics';
 import {
@@ -39,8 +45,13 @@ export default function TicketBuilderPage() {
   const [bookmakerName, setBookmakerName] = useState('Betano');
   const [suggestedStake, setSuggestedStake] = useState('');
   const [legs, setLegs] = useState<TicketSelectionInput[]>([]);
+  const [oddsFormat, setOddsFormat] = useState<OddsFormat>('decimal');
   const [sending, setSending] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    setOddsFormat(readOddsFormatPreference());
+  }, []);
 
   useEffect(() => {
     fetch('/api/nba/games')
@@ -125,9 +136,13 @@ export default function TicketBuilderPage() {
     e.preventDefault();
     const game = games.find((g) => g.gameId === selectedGameId);
     const numLine = Number(line);
-    const numOdds = Number(odds);
-    if (!playerName.trim() || !Number.isFinite(numLine) || !Number.isFinite(numOdds) || numOdds < 1) {
-      setFeedback('Completa jugador, línea válida y cuota >= 1.00.');
+    const numOdds = parseOddsToDecimal(odds, oddsFormat);
+    if (!playerName.trim() || !Number.isFinite(numLine) || numOdds === null) {
+      setFeedback(
+        oddsFormat === 'american'
+          ? 'Completa jugador, línea válida y cuota americana válida (ej. -118 o +150).'
+          : 'Completa jugador, línea válida y cuota >= 1.00.'
+      );
       return;
     }
     const matchName = game
@@ -359,14 +374,14 @@ export default function TicketBuilderPage() {
 
               <div>
                 <label className="block text-xs font-medium text-[var(--text-muted)]">
-                  Cuota manual (decimal)
+                  {oddsFormat === 'american' ? 'Cuota manual (americana)' : 'Cuota manual (decimal)'}
                 </label>
                 <input
                   type="number"
-                  step="0.01"
-                  min="1"
+                  step={oddsFormat === 'american' ? '1' : '0.01'}
                   value={odds}
                   onChange={(e) => setOdds(e.target.value)}
+                  placeholder={oddsFormat === 'american' ? 'Ej. -118 o +150' : 'Ej. 1.85'}
                   className="tabular-nums mt-1.5 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm"
                 />
               </div>
@@ -433,7 +448,7 @@ export default function TicketBuilderPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="tabular-nums font-semibold text-[var(--accent-primary-text)]">
-                        @{l.odds.toFixed(2)}
+                        {formatOddsDisplay(l.odds, oddsFormat)}
                       </span>
                       <button
                         type="button"
@@ -452,7 +467,7 @@ export default function TicketBuilderPage() {
               <div className="flex justify-between">
                 <span className="text-[var(--text-muted)]">Cuota combinada</span>
                 <span className="tabular-nums font-semibold">
-                  {legs.length > 0 ? `@${combinedOdds.toFixed(2)}` : '—'}
+                  {legs.length > 0 ? formatOddsDisplay(combinedOdds, oddsFormat) : '—'}
                 </span>
               </div>
               <div>

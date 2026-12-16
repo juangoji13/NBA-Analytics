@@ -1,16 +1,82 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { EmptyState, PageHeader, StatCard } from '@/components';
-import { buildScenarioProjection } from '@/lib/nba/analysis-center';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { EmptyState, ErrorState, InjuryBadge, LoadingState, PageHeader, StatCard } from '@/components';
+import { buildScenarioProjection, compareTeamsDeterministic } from '@/lib/nba/analysis-center';
 import { NBA_TEAMS } from '@/lib/nba/teams';
+import type { TeamDetailPayload } from '@/types/nba';
+import type { DataResult } from '@/types/provenance';
 
 export default function AnalysisCenterPage() {
   const [teamA, setTeamA] = useState('BOS');
   const [teamB, setTeamB] = useState('LAL');
+  const [dataA, setDataA] = useState<TeamDetailPayload | null>(null);
+  const [dataB, setDataB] = useState<TeamDetailPayload | null>(null);
+  const [loadingTeams, setLoadingTeams] = useState(true);
+  const [teamsError, setTeamsError] = useState<string | null>(null);
   const [baselineMean, setBaselineMean] = useState('');
   const [sampleSize, setSampleSize] = useState('');
   const [missingUsage, setMissingUsage] = useState('');
+
+  const loadTeams = useCallback(() => {
+    setLoadingTeams(true);
+    setTeamsError(null);
+    Promise.all([
+      fetch(`/api/nba/teams/${teamA}`).then((r) => {
+        if (!r.ok) throw new Error('HTTP error');
+        return r.json() as Promise<DataResult<TeamDetailPayload>>;
+      }),
+      fetch(`/api/nba/teams/${teamB}`).then((r) => {
+        if (!r.ok) throw new Error('HTTP error');
+        return r.json() as Promise<DataResult<TeamDetailPayload>>;
+      }),
+    ])
+      .then(([resA, resB]) => {
+        setDataA(resA.status === 'available' ? resA.data : null);
+        setDataB(resB.status === 'available' ? resB.data : null);
+      })
+      .catch(() => setTeamsError('No fue posible cargar el contexto real de los equipos.'))
+      .finally(() => setLoadingTeams(false));
+  }, [teamA, teamB]);
+
+  useEffect(() => {
+    loadTeams();
+  }, [loadTeams]);
+
+  const matchupComparison = useMemo(() => {
+    if (!dataA?.ppg || !dataA?.oppPpg || !dataB?.ppg || !dataB?.oppPpg) return null;
+    return compareTeamsDeterministic(
+      {
+        tricode: dataA.tricode,
+        ppg: dataA.ppg,
+        oppPpg: dataA.oppPpg,
+        pace: 99,
+        sampleSize: dataA.sampleSizeGames,
+      },
+      {
+        tricode: dataB.tricode,
+        ppg: dataB.ppg,
+        oppPpg: dataB.oppPpg,
+        pace: 99,
+        sampleSize: dataB.sampleSizeGames,
+      }
+    );
+  }, [dataA, dataB]);
+
+  const injuriesA = useMemo(
+    () =>
+      (dataA?.roster ?? []).filter(
+        (p) => p.injuryStatus !== 'AVAILABLE' && p.injuryStatus !== 'UNKNOWN'
+      ),
+    [dataA]
+  );
+  const injuriesB = useMemo(
+    () =>
+      (dataB?.roster ?? []).filter(
+        (p) => p.injuryStatus !== 'AVAILABLE' && p.injuryStatus !== 'UNKNOWN'
+      ),
+    [dataB]
+  );
 
   const scenario = useMemo(() => {
     const mean = Number(baselineMean);
@@ -133,12 +199,61 @@ export default function AnalysisCenterPage() {
             />
             <StatCard
               darkAnalysis
-              label="Enfrentamiento seleccionado"
-              value={`${teamA} vs ${teamB}`}
-              sublabel="Historial directo y ritmo avanzado: Pendiente de conexión"
+              label="Total proyectado del cruce (Estimación)"
+              value={matchupComparison ? matchupComparison.expectedTotalPaceAdjusted : '—'}
+              unit={matchupComparison ? 'PTS' : undefined}
+              sublabel={
+                matchupComparison
+                  ? `${teamA} (${matchupComparison.expectedPointsTeamA}) vs ${teamB} (${matchupComparison.expectedPointsTeamB})`
+                  : `${teamA} vs ${teamB} · Esperando datos de equipos`
+              }
             />
           </div>
         ) : null}
+
+        {loadingTeams ? (
+          <LoadingState />
+        ) : teamsError ? (
+          <ErrorState message={teamsError} onRetry={loadTeams} compact />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {[
+              { code: teamA, data: dataA, injuries: injuriesA },
+              { code: teamB, data: dataB, injuries: injuriesB },
+            ].map(({ code, data, injuries }) => (
+              <div
+                key={code}
+                className="rounded-[8px] border border-[var(--border-analysis)] bg-[var(--bg-analysis-surface)] p-4"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold text-white">
+                    {data?.fullName ?? code} ({data?.recordSummary ?? '—'})
+                  </p>
+                  <span className="tabular-nums text-xs text-[var(--text-analysis-secondary)]">
+                    PPG {data?.ppg ?? '—'} · OPP {data?.oppPpg ?? '—'}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs font-medium text-[var(--text-analysis-secondary)]">
+                  Bajas / dudas reportadas ({injuries.length})
+                </p>
+                {injuries.length === 0 ? (
+                  <p className="mt-1 text-xs text-[var(--text-analysis-secondary)]">
+                    Sin bajas reportadas en la plantilla actual.
+                  </p>
+                ) : (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {injuries.slice(0, 6).map((p) => (
+                      <div key={p.playerId} className="flex items-center gap-1.5 text-xs text-white">
+                        <span>{p.fullName}</span>
+                        <InjuryBadge statusLevel={p.injuryStatus} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <EmptyState

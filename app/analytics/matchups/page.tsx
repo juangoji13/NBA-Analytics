@@ -120,12 +120,12 @@ export default function MatchupsPage() {
               sublabel={`Recibe: ${dataB.oppPpg ?? '—'} · Récord: ${dataB.recordSummary ?? '—'}`}
             />
             <StatCard
-              label="Total estimado (ritmo base)"
+              label="Total estimado (ritmo base liga 99.0)"
               value={comparison ? comparison.expectedTotalPaceAdjusted : '—'}
               unit="PTS"
               sublabel={
                 comparison
-                  ? `Muestra: ${comparison.sampleSize} partidos · Modelo ${comparison.modelVersion}`
+                  ? `Muestra: ${comparison.sampleSize} partidos · Pace oficial no disponible · ${comparison.modelVersion}`
                   : 'Datos insuficientes'
               }
             />

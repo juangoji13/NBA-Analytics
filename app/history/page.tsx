@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ErrorState, LoadingState, PageHeader, StatTable } from '@/components';
+import { formatOddsDisplay, readOddsFormatPreference, type OddsFormat } from '@/lib/nba/odds-format';
 import type { ForecastHistoryRecord } from '@/lib/nba/performance-metrics';
 import { resolveRuntimeSupabaseClient } from '@/lib/supabase/client';
 
@@ -9,6 +10,7 @@ const HISTORY_STORAGE_KEY = 'nba-analytics:ticket-history:v1';
 
 export default function HistoryPage() {
   const [records, setRecords] = useState<ForecastHistoryRecord[]>([]);
+  const [oddsFormat, setOddsFormat] = useState<OddsFormat>('decimal');
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'executed'>('all');
@@ -54,6 +56,7 @@ export default function HistoryPage() {
   }, []);
 
   useEffect(() => {
+    setOddsFormat(readOddsFormatPreference());
     loadHistory();
   }, [loadHistory]);
 
@@ -137,7 +140,7 @@ export default function HistoryPage() {
           { key: 'match', header: 'Encuentro', render: (r) => r.matchName },
           { key: 'player', header: 'Selección', render: (r) => r.playerName },
           { key: 'market', header: 'Mercado', render: (r) => r.marketType },
-          { key: 'odds', header: 'Cuota', isNumeric: true, render: (r) => `@${r.odds.toFixed(2)}` },
+          { key: 'odds', header: 'Cuota', isNumeric: true, render: (r) => formatOddsDisplay(r.odds, oddsFormat) },
           {
             key: 'exec',
             header: 'Estado',
