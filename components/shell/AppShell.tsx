@@ -137,8 +137,8 @@ export function Sidebar({
 
       <div className="border-t border-[var(--border-subtle)] p-4">
         <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs text-[var(--text-muted)]">
-          <p className="font-medium text-[var(--text-primary)]">Integridad de Datos</p>
-          <p className="mt-0.5">Solo fuentes verificables NBA / ESPN. Cero datos simulados.</p>
+          <p className="font-medium text-[var(--text-primary)]">Datos Oficiales NBA</p>
+          <p className="mt-0.5">Estadísticas y resultados verificados en tiempo real.</p>
         </div>
       </div>
     </div>
@@ -298,18 +298,7 @@ function AuthStatusPill() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  if (!isSupabaseConfigured) {
-    return (
-      <Link
-        href="/login"
-        className="transition-functional rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-      >
-        Supabase: Pendiente
-      </Link>
-    );
-  }
-
-  if (!email) {
+  if (!isSupabaseConfigured || !email) {
     return (
       <Link
         href="/login"

@@ -135,15 +135,15 @@ export default function AnalysisCenterPage() {
               darkAnalysis
               label="Enfrentamiento seleccionado"
               value={`${teamA} vs ${teamB}`}
-              sublabel="Historial H2H y Pace avanzado: Pendiente de conexión Python"
+              sublabel="Historial directo y ritmo avanzado: Pendiente de conexión"
             />
           </div>
         ) : null}
       </section>
 
       <EmptyState
-        title="Motor estadístico Python (Pace, ORtg/DRtg, H2H histórico): Pendiente de conexión"
-        description="Los enfrentamientos históricos automáticos y modelos predictivos de partido completo se conectarán cuando el servicio Python esté desplegado sobre el schema nba_analytics."
+        title="Análisis histórico avanzado: Pendiente de conexión"
+        description="Los enfrentamientos históricos, ritmo de juego (Pace) y métricas ofensivas/defensivas se mostrarán al habilitar el módulo de análisis avanzado."
       />
     </div>
   );

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Calendar, Clock, MapPin } from 'lucide-react';
+import { Calendar, MapPin } from 'lucide-react';
 import { formatBogotaDateLabel, formatBogotaTime } from '@/lib/nba/date-time';
 import type { NbaGameSummary, PlayerBio } from '@/types/nba';
 import type { NbaTeamOfficial } from '@/lib/nba/teams';
@@ -294,8 +294,6 @@ export function DateMetaStrip({ dateIso }: { dateIso: string }) {
     <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
       <Calendar className="h-3.5 w-3.5 text-[var(--accent-primary-text)]" />
       <span>{formatted}</span>
-      <Clock className="ml-2 h-3.5 w-3.5 text-[var(--text-muted)]" />
-      <span className="tabular-nums text-[var(--text-muted)]">Colombia (UTC-5)</span>
     </span>
   );
 }

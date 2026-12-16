@@ -275,8 +275,8 @@ export default function TicketBuilderPage() {
           </form>
 
           <EmptyState
-            title="Feed automático de cuotas Betano: Pendiente de conexión"
-            description="Puedes construir tickets con cuotas manuales desde ya. La carga automática de cuotas externas se habilitará al configurar ODDS_API_KEY."
+            title="Cuotas automáticas: Pendiente de conexión"
+            description="Puedes construir tickets con cuotas manuales desde ya. La carga automática se habilitará al conectar un proveedor de mercados."
             compact
           />
         </section>

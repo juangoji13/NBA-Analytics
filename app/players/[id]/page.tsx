@@ -89,7 +89,7 @@ export default function PlayerProfilePage({
         </span>
         <DataSourceIndicator
           source={{
-            provider: 'ESPN NBA API',
+            provider: 'Datos NBA',
             lastUpdatedIso: result.provenance.fetchedAt,
             connected: true,
           }}
@@ -147,8 +147,8 @@ export default function PlayerProfilePage({
         </h2>
         {!advancedStats ? (
           <EmptyState
-            title="Pendiente de conexión"
-            description="El proveedor actual (ESPN Core v3) no expone TS%, USG%, PER ni Offensive/Defensive Rating. Se requiere conexión con NBA.com Stats para habilitar este bloque sin estimaciones."
+            title="Datos no disponibles"
+            description="Las métricas avanzadas (TS%, USG%, PER, ORtg/DRtg) no están disponibles para este perfil en este momento."
             compact
           />
         ) : null}

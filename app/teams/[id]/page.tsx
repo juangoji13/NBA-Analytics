@@ -114,7 +114,7 @@ export default function TeamDetailPage({
         </Link>
         <DataSourceIndicator
           source={{
-            provider: 'ESPN NBA API',
+            provider: 'Datos NBA',
             lastUpdatedIso: result.provenance.fetchedAt,
             connected: true,
           }}
@@ -264,8 +264,8 @@ export default function TeamDetailPage({
           <DepthChart positions={depthPositions} />
 
           <EmptyState
-            title="Rotaciones observadas y minutos compartidos: Pendiente de conexión"
-            description="El cálculo de minutos compartidos, quintetos más utilizados y cambios de rotación sin titulares requiere conexión con el motor estadístico Python (Etapa 7)."
+            title="Rotaciones y minutos compartidos: Datos no disponibles"
+            description="El desglose de minutos compartidos y quintetos más utilizados estará disponible cuando se habilite el módulo avanzado de rotaciones."
             compact
           />
         </section>

@@ -86,7 +86,7 @@ export default function DashboardPage() {
             <DateMetaStrip dateIso={result?.status === 'available' ? result.data.dateIso : todayIso} />
             <DataSourceIndicator
               source={{
-                provider: 'ESPN NBA API',
+                provider: 'Datos NBA',
                 lastUpdatedIso:
                   result?.status === 'available'
                     ? result.provenance.fetchedAt
@@ -188,7 +188,7 @@ export default function DashboardPage() {
                 Jugadores destacados (líderes de jornada)
               </h2>
               <span className="text-xs text-[var(--text-muted)]">
-                Fuente: ESPN NBA API · Clic para abrir perfil y análisis
+                Líderes de la jornada · Ver perfil y análisis
               </span>
             </div>
             {result.data.featuredPlayers.length === 0 ? (

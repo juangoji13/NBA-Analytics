@@ -34,14 +34,14 @@ export default function LoginPage() {
   return (
     <div className="mx-auto max-w-md space-y-8 py-6">
       <PageHeader
-        title="Acceso compartido con Cota"
-        subtitle="Inicia sesión con tu misma cuenta de Cota (Supabase Auth único)."
+        title="Iniciar sesión"
+        subtitle="Accede con tu cuenta para sincronizar pronósticos con Cota."
       />
 
       {!isSupabaseConfigured ? (
         <EmptyState
-          title="Pendiente de conexión con Supabase"
-          description="Configura NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY en .env (o en Vercel) con las credenciales del proyecto Supabase de Cota."
+          title="Acceso pendiente de conexión"
+          description="El servicio de autenticación aún no está activo en este despliegue."
         />
       ) : (
         <form

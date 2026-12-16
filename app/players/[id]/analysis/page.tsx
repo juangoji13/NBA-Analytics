@@ -121,7 +121,7 @@ export default function PlayerAnalysisPage({
         </span>
         <DataSourceIndicator
           source={{
-            provider: 'ESPN NBA API',
+            provider: 'Datos NBA',
             lastUpdatedIso: result.provenance.fetchedAt,
             connected: true,
           }}

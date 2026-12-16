@@ -58,7 +58,7 @@ export default function GamesPage() {
         actions={
           <DataSourceIndicator
             source={{
-              provider: 'ESPN NBA API',
+              provider: 'Datos NBA',
               lastUpdatedIso:
                 result?.status === 'available'
                   ? result.provenance.fetchedAt
