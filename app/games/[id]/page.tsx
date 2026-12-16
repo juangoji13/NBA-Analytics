@@ -4,6 +4,7 @@ import React, { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { MapPin, Tv } from 'lucide-react';
 import {
+  AiInsightsPanel,
   EmptyState,
   ErrorState,
   InjuryBadge,
@@ -395,6 +396,13 @@ export default function GameDetailPage({
           description="Los modelos estadísticos por partido y escenarios de disponibilidad se habilitarán en la Etapa 7 (Centro de Análisis)."
         />
       ) : null}
+
+      <AiInsightsPanel
+        title="AI Game Insights"
+        subtitle="Lectura narrativa bajo demanda sobre el contexto, estadísticas y bajas reales del partido."
+        buttonLabel="Analizar partido con IA"
+        payload={{ kind: 'game', gameId: id }}
+      />
     </div>
   );
 }

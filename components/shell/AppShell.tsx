@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { NBA_NAVIGATION_MAP, type NavItem } from '@/lib/navigation';
 import { resolveRuntimeSupabaseClient } from '@/lib/supabase/client';
+import { NbaAiAssistant } from '@/components/ai/NbaAiAssistant';
 import type { SearchResultItem } from '@/types/nba';
 import type { DataResult } from '@/types/provenance';
 
@@ -461,6 +462,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+      <NbaAiAssistant />
     </div>
   );
 }

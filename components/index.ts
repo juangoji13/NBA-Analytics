@@ -12,3 +12,5 @@ export {
   DataSourceIndicator,
 } from './ui/States';
 export { DepthChart, MarketSelector, TicketBuilder } from './domain/UpcomingModules';
+export { AiInsightsPanel } from './ai/AiInsightsPanel';
+export { NbaAiAssistant } from './ai/NbaAiAssistant';

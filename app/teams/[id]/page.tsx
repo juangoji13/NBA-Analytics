@@ -3,6 +3,7 @@
 import React, { use, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  AiInsightsPanel,
   DepthChart,
   ErrorState,
   InjuryBadge,
@@ -352,6 +353,13 @@ export default function TeamDetailPage({
           <DepthChart positions={depthPositions} />
         </section>
       )}
+
+      <AiInsightsPanel
+        title="AI Team Insights"
+        subtitle="Lectura bajo demanda sobre eficiencia ofensiva/defensiva, plantilla y tendencia reciente."
+        buttonLabel="Analizar equipo con IA"
+        payload={{ kind: 'team', teamId: id }}
+      />
     </div>
   );
 }

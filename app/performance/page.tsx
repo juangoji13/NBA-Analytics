@@ -1,7 +1,15 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { EmptyState, ErrorState, LoadingState, PageHeader, StatCard, StatTable } from '@/components';
+import {
+  AiInsightsPanel,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  PageHeader,
+  StatCard,
+  StatTable,
+} from '@/components';
 import {
   computeForecastPerformance,
   type ForecastHistoryRecord,
@@ -116,6 +124,14 @@ export default function PerformancePage() {
           ]}
         />
       )}
+
+      <AiInsightsPanel
+        title="AI Performance Analyst"
+        subtitle="Interpretación bajo demanda de ROI, Hit Rate y diferencias entre sencillas y combinadas."
+        buttonLabel="Analizar rendimiento con IA"
+        disabled={records.length === 0}
+        payload={{ kind: 'performance', records }}
+      />
         </>
       )}
     </div>

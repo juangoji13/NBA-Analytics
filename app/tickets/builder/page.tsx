@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Send, Trash2 } from 'lucide-react';
-import { EmptyState, PageHeader } from '@/components';
+import { AiInsightsPanel, EmptyState, PageHeader } from '@/components';
 import {
   formatOddsDisplay,
   parseOddsToDecimal,
@@ -505,6 +505,28 @@ export default function TicketBuilderPage() {
                 {feedback}
               </p>
             ) : null}
+
+            <div className="mt-4">
+              <AiInsightsPanel
+                title="AI Ticket Analyst"
+                subtitle="Evalúa dependencias, correlaciones y datos faltantes sin ejecutar apuestas."
+                buttonLabel="Analizar ticket con IA"
+                disabled={legs.length === 0}
+                payload={{
+                  kind: 'ticket',
+                  bookmakerName,
+                  legs: legs.map((l) => ({
+                    matchName: l.matchName,
+                    playerName: l.playerName,
+                    teamTricode: l.teamTricode,
+                    marketKey: l.marketKey,
+                    operator: l.operator,
+                    line: l.line,
+                    odds: l.odds,
+                  })),
+                }}
+              />
+            </div>
 
             <div className="mt-5 grid grid-cols-2 gap-3">
               <button

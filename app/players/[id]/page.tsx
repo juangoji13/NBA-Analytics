@@ -2,6 +2,7 @@
 
 import React, { use, useCallback, useEffect, useState } from 'react';
 import {
+  AiInsightsPanel,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -226,6 +227,13 @@ export default function PlayerProfilePage({
           ]}
         />
       </section>
+
+      <AiInsightsPanel
+        title="AI Player Insights"
+        subtitle="Interpretación bajo demanda de consistencia, media vs mediana y rendimiento reciente."
+        buttonLabel="Analizar jugador con IA"
+        payload={{ kind: 'player', playerId: id, stat: 'pts', windowSize: 10 }}
+      />
     </div>
   );
 }
